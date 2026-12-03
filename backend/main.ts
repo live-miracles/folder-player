@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, screen, shell, type Rectangle } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -7,6 +7,13 @@ import { createPresetFileRecursively } from './preset-generator.js';
 import { getFolderPreviewImages } from './file-manager.js';
 import { getFolderView } from './config-api.js';
 import { writeConfig, type ItemOptions } from './config-file.js';
+import {
+    findSavedDisplay,
+    placeWindow,
+    readWindowState,
+    toSavedDisplay,
+    writeWindowState,
+} from './window-state.js';
 
 import updater from 'electron-updater';
 const { autoUpdater } = updater;
@@ -53,12 +60,62 @@ app.on('second-instance', (_event, argv, workingDirectory) => {
     else mainWindow.webContents.send('open-folder', folder);
 });
 
+function getWindowStatePath(): string {
+    return path.join(app.getPath('userData'), 'window-state.json');
+}
+
+// Reopens the window on the display it was last on (or the main display if that one is
+// gone), in the same spot and size, and maximized if it was.
+function getRestoredWindowState(): { bounds?: Rectangle; isMaximized: boolean } {
+    const saved = readWindowState(getWindowStatePath());
+    if (!saved) return { isMaximized: false };
+
+    const display =
+        findSavedDisplay(saved.display, screen.getAllDisplays()) ?? screen.getPrimaryDisplay();
+    return { bounds: placeWindow(saved, display), isMaximized: saved.isMaximized };
+}
+
+function trackWindowState(win: BrowserWindow): void {
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    // Tracked from events because a minimized window no longer reports itself maximized.
+    let maximized = win.isMaximized();
+
+    const save = (): void => {
+        clearTimeout(saveTimer);
+        const bounds = win.getNormalBounds();
+        writeWindowState(getWindowStatePath(), {
+            bounds,
+            display: toSavedDisplay(screen.getDisplayMatching(bounds)),
+            isMaximized: maximized,
+        });
+    };
+    const saveSoon = (): void => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(save, 500);
+    };
+
+    win.on('move', saveSoon);
+    win.on('resize', saveSoon);
+    win.on('maximize', () => {
+        maximized = true;
+        saveSoon();
+    });
+    win.on('unmaximize', () => {
+        maximized = false;
+        saveSoon();
+    });
+    win.on('close', save);
+}
+
 function createWindow(): void {
     console.log(__dirname, path.join(__dirname, 'preload.js'));
+    const restored = getRestoredWindowState();
     mainWindow = new BrowserWindow({
         title: `vMix Folder Player ${app.getVersion()}`,
         width: 1200,
         height: 800,
+        ...restored.bounds,
+        show: false,
         icon: path.join(__dirname, '../ui/icon-256.ico'),
         backgroundColor: '#08090a',
         webPreferences: {
@@ -66,6 +123,11 @@ function createWindow(): void {
         },
     });
     mainWindow.setMenuBarVisibility(false);
+
+    trackWindowState(mainWindow);
+    // Created hidden at the restored position so it appears there directly.
+    if (restored.isMaximized) mainWindow.maximize();
+    mainWindow.show();
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
         shell.openExternal(url);
