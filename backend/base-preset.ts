@@ -14,6 +14,10 @@ export type BasePreset =
 
 const BASE_NAME = /^base(\s.*)?\.vmix$/i;
 
+export function isBasePresetName(fileName: string) {
+    return BASE_NAME.test(fileName);
+}
+
 // The closest folder with a base preset wins; more than one there is ambiguous
 export function findBasePreset(folderPath: string): BasePreset {
     if (!fs.existsSync(folderPath)) return { status: 'missing' };

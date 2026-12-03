@@ -7,6 +7,8 @@ import test from 'node:test';
 import { createPresetFileRecursively, getRewrittenFilePath } from '../dist/preset-generator.js';
 import { writeConfigFile } from './write-config.mjs';
 
+const noTrash = { trash: async () => {} };
+
 test('getRewrittenFilePath maps files under the rewrite source parent', () => {
     const baseParent = path.join(os.tmpdir(), 'folder-player-base-parent');
     const customParent = path.join(os.tmpdir(), 'folder-player-custom-parent');
@@ -61,7 +63,7 @@ test('getRewrittenFilePath does not rewrite files outside the UNC source parent'
     assert.equal(getRewrittenFilePath(mediaFile, sourceParent, customParent), mediaFile);
 });
 
-test('createPresetFileRecursively preserves nearby base preset parent folder in custom parent paths', () => {
+test('createPresetFileRecursively preserves nearby base preset parent folder in custom parent paths', async () => {
     const parentPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-parent-'));
     const contentPath = path.join(parentPath, 'content');
     const customParentPath = path.join(os.tmpdir(), 'folder-player-custom-parent');
@@ -75,7 +77,7 @@ test('createPresetFileRecursively preserves nearby base preset parent folder in 
         writeConfigFile(contentPath);
         fs.writeFileSync(path.join(contentPath, '01 Video.mp4'), '');
 
-        createPresetFileRecursively(contentPath, '', false, customParentPath);
+        await createPresetFileRecursively(contentPath, '', false, customParentPath, noTrash);
 
         const outputPath = path.join(contentPath, 'content.vmix');
         const output = fs.readFileSync(outputPath, 'utf-8');
@@ -96,7 +98,7 @@ test('createPresetFileRecursively preserves nearby base preset parent folder in 
     }
 });
 
-test('createPresetFileRecursively reports missing bases per folder and continues recursively', () => {
+test('createPresetFileRecursively reports missing bases per folder and continues recursively', async () => {
     const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-recursive-'));
     const successPath = path.join(rootPath, 'success');
     const failurePath = path.join(rootPath, 'branch', 'failure');
@@ -111,7 +113,7 @@ test('createPresetFileRecursively reports missing bases per folder and continues
         writeConfigFile(failurePath);
         fs.writeFileSync(path.join(failurePath, '01 Video.mp4'), '');
 
-        const report = createPresetFileRecursively(rootPath, '', false);
+        const report = await createPresetFileRecursively(rootPath, '', false, '', noTrash);
         const successReport = report.find(({ folder }) => folder === successPath);
         const failureReport = report.find(({ folder }) => folder === failurePath);
 
@@ -127,7 +129,7 @@ test('createPresetFileRecursively reports missing bases per folder and continues
     }
 });
 
-test('createPresetFileRecursively builds the selected folder without a config file, but not subfolders', () => {
+test('createPresetFileRecursively builds the selected folder without a config file, but not subfolders', async () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-no-config-'));
     const photosPath = path.join(folderPath, '02 Photos');
 
@@ -137,7 +139,7 @@ test('createPresetFileRecursively builds the selected folder without a config fi
         fs.writeFileSync(path.join(folderPath, '01 Video.mp4'), '');
         fs.writeFileSync(path.join(photosPath, 'a.jpg'), '');
 
-        const report = createPresetFileRecursively(folderPath, '', false);
+        const report = await createPresetFileRecursively(folderPath, '', false, '', noTrash);
 
         assert.deepEqual(
             report.map(({ folder }) => folder),
@@ -153,16 +155,16 @@ test('createPresetFileRecursively builds the selected folder without a config fi
     }
 });
 
-test('createPresetFileRecursively rejects filesystem roots', () => {
+test('createPresetFileRecursively rejects filesystem roots', async () => {
     const filesystemRoot = path.parse(process.cwd()).root;
 
-    assert.throws(
-        () => createPresetFileRecursively(filesystemRoot, '', false),
+    await assert.rejects(
+        () => createPresetFileRecursively(filesystemRoot, '', false, '', noTrash),
         /Please select a content folder instead of a filesystem root/,
     );
 });
 
-test('createPresetFileRecursively puts Mic before Cam when both are selected', () => {
+test('createPresetFileRecursively puts Mic before Cam when both are selected', async () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-camera-mic-'));
     const basePath = path.join(folderPath, 'base.vmix');
 
@@ -177,7 +179,7 @@ test('createPresetFileRecursively puts Mic before Cam when both are selected', (
         writeConfigFile(folderPath, [{ key: '1', cam: true, mic: true }]);
         fs.writeFileSync(path.join(folderPath, '01 Image.jpg'), '');
 
-        const report = createPresetFileRecursively(folderPath, '', false);
+        const report = await createPresetFileRecursively(folderPath, '', false, '', noTrash);
         const output = fs.readFileSync(
             path.join(folderPath, `${path.basename(folderPath)}.vmix`),
             'utf-8',
@@ -190,7 +192,7 @@ test('createPresetFileRecursively puts Mic before Cam when both are selected', (
     }
 });
 
-test('createPresetFileRecursively uses only Cam for a camera-only image', () => {
+test('createPresetFileRecursively uses only Cam for a camera-only image', async () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-image-camera-'));
     const basePath = path.join(folderPath, 'base.vmix');
 
@@ -202,7 +204,7 @@ test('createPresetFileRecursively uses only Cam for a camera-only image', () => 
         writeConfigFile(folderPath, [{ key: '1', cam: true }]);
         fs.writeFileSync(path.join(folderPath, '01 Image.jpg'), '');
 
-        createPresetFileRecursively(folderPath, '', false);
+        await createPresetFileRecursively(folderPath, '', false, '', noTrash);
         const output = fs.readFileSync(
             path.join(folderPath, `${path.basename(folderPath)}.vmix`),
             'utf-8',
@@ -215,7 +217,7 @@ test('createPresetFileRecursively uses only Cam for a camera-only image', () => 
     }
 });
 
-test('createPresetFileRecursively emits multiple visuals individually', () => {
+test('createPresetFileRecursively emits multiple visuals individually', async () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-multiple-visuals-'));
     const basePath = path.join(folderPath, 'base.vmix');
 
@@ -225,7 +227,7 @@ test('createPresetFileRecursively emits multiple visuals individually', () => {
         fs.writeFileSync(path.join(folderPath, '01 Image.png'), '');
         fs.mkdirSync(path.join(folderPath, '01 Photos'));
 
-        createPresetFileRecursively(folderPath, '', false);
+        await createPresetFileRecursively(folderPath, '', false, '', noTrash);
         const output = fs.readFileSync(
             path.join(folderPath, `${path.basename(folderPath)}.vmix`),
             'utf-8',
@@ -237,7 +239,7 @@ test('createPresetFileRecursively emits multiple visuals individually', () => {
     }
 });
 
-test('createPresetFileRecursively reports each missing camera base input once', () => {
+test('createPresetFileRecursively reports each missing camera base input once', async () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-camera-errors-'));
     const basePath = path.join(folderPath, 'base.vmix');
 
@@ -252,7 +254,7 @@ test('createPresetFileRecursively reports each missing camera base input once', 
         fs.writeFileSync(path.join(folderPath, '02 Image.jpg'), '');
         fs.writeFileSync(path.join(folderPath, '03 Image.jpg'), '');
 
-        const report = createPresetFileRecursively(folderPath, '', false);
+        const report = await createPresetFileRecursively(folderPath, '', false, '', noTrash);
         const alerts = report[0].alerts;
 
         assert.equal(alerts.length, 2);
@@ -270,7 +272,7 @@ test('createPresetFileRecursively reports each missing camera base input once', 
     }
 });
 
-test('createPresetFileRecursively puts camera directly on PowerPoint inputs', () => {
+test('createPresetFileRecursively puts camera directly on PowerPoint inputs', async () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-pptx-camera-'));
     const basePath = path.join(folderPath, 'base.vmix');
 
@@ -282,7 +284,7 @@ test('createPresetFileRecursively puts camera directly on PowerPoint inputs', ()
         writeConfigFile(folderPath, [{ key: '1', cam: true }]);
         fs.writeFileSync(path.join(folderPath, '01 Deck.pptx'), '');
 
-        createPresetFileRecursively(folderPath, '', false);
+        await createPresetFileRecursively(folderPath, '', false, '', noTrash);
         const output = fs.readFileSync(
             path.join(folderPath, `${path.basename(folderPath)}.vmix`),
             'utf-8',
@@ -295,7 +297,7 @@ test('createPresetFileRecursively puts camera directly on PowerPoint inputs', ()
     }
 });
 
-test('createPresetFileRecursively reads seconds and volume from item options', () => {
+test('createPresetFileRecursively reads seconds and volume from item options', async () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-item-options-'));
 
     try {
@@ -307,7 +309,7 @@ test('createPresetFileRecursively reads seconds and volume from item options', (
         fs.mkdirSync(path.join(folderPath, '01 Photos'));
         fs.writeFileSync(path.join(folderPath, '02 Audio.mp3'), '');
 
-        createPresetFileRecursively(folderPath, '', false);
+        await createPresetFileRecursively(folderPath, '', false, '', noTrash);
         const output = fs.readFileSync(
             path.join(folderPath, `${path.basename(folderPath)}.vmix`),
             'utf-8',
@@ -323,3 +325,193 @@ test('createPresetFileRecursively reads seconds and volume from item options', (
 function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+// A content folder with a base preset and one video, named `folderName`, in a temp parent
+async function withContentFolder(folderName, run) {
+    const parentPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-preset-name-'));
+    const folderPath = path.join(parentPath, folderName);
+    try {
+        fs.mkdirSync(folderPath);
+        fs.writeFileSync(path.join(folderPath, 'base.vmix'), '<Preset>\r\n<State />\r\n</Preset>');
+        fs.writeFileSync(path.join(folderPath, '01 Video.mp4'), '');
+        return await run(folderPath, parentPath);
+    } finally {
+        fs.rmSync(parentPath, { recursive: true, force: true });
+    }
+}
+
+function recordingTrash(fail = false) {
+    const trashed = [];
+    return {
+        trashed,
+        trash: async (filePath) => {
+            trashed.push(filePath);
+            if (fail) throw new Error('Recycle Bin is unavailable');
+        },
+    };
+}
+
+const readConfigJson = (folderPath) =>
+    JSON.parse(fs.readFileSync(path.join(folderPath, 'folder-player.vfp'), 'utf-8'));
+
+test('createPresetFileRecursively records the preset name in a folder without a config file', async () => {
+    await withContentFolder('Film Night', async (folderPath) => {
+        await createPresetFileRecursively(folderPath, '', false, '', noTrash);
+
+        assert.deepEqual(readConfigJson(folderPath), {
+            version: 1,
+            preset: 'Film Night.vmix',
+            items: [],
+        });
+    });
+});
+
+test('createPresetFileRecursively records the preset name next to the existing item options', async () => {
+    await withContentFolder('Film Night', async (folderPath) => {
+        writeConfigFile(folderPath, [{ key: '1', loop: true }], { theme: 'kept' });
+
+        await createPresetFileRecursively(folderPath, '', false, '', noTrash);
+
+        assert.deepEqual(readConfigJson(folderPath), {
+            version: 1,
+            preset: 'Film Night.vmix',
+            items: [{ key: '1', loop: true }],
+            theme: 'kept',
+        });
+    });
+});
+
+test('createPresetFileRecursively moves a legacy folder-player.txt into the new config file', async () => {
+    await withContentFolder('Film Night', async (folderPath) => {
+        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '1 Video loop 50%');
+
+        await createPresetFileRecursively(folderPath, '', false, '', noTrash);
+
+        assert.deepEqual(readConfigJson(folderPath), {
+            version: 1,
+            preset: 'Film Night.vmix',
+            items: [{ key: '1', types: ['Video'], loop: true, volume: 50 }],
+        });
+        assert.equal(fs.existsSync(path.join(folderPath, 'folder-player.txt')), false);
+    });
+});
+
+test('createPresetFileRecursively moves the old preset to the Recycle Bin after a folder rename', async () => {
+    await withContentFolder('Film Night', async (folderPath) => {
+        const oldPath = path.join(folderPath, 'Movie Night.vmix');
+        fs.writeFileSync(oldPath, '<Preset />');
+        writeConfigFile(folderPath, [], { preset: 'Movie Night.vmix' });
+        const { trash, trashed } = recordingTrash();
+
+        const report = await createPresetFileRecursively(folderPath, '', false, '', { trash });
+
+        assert.deepEqual(trashed, [oldPath]);
+        assert.deepEqual(
+            report[0].alerts.map((alert) => [alert.key, alert.type, alert.msg]),
+            [
+                [
+                    '',
+                    'warning',
+                    "Moved the old preset 'Movie Night.vmix' to the Recycle Bin (the folder was renamed).",
+                ],
+            ],
+        );
+        assert.equal(readConfigJson(folderPath).preset, 'Film Night.vmix');
+        assert.equal(fs.existsSync(path.join(folderPath, 'Film Night.vmix')), true);
+    });
+});
+
+test('createPresetFileRecursively trashes nothing for a rename that only changes the case', async () => {
+    await withContentFolder('Film Night', async (folderPath) => {
+        writeConfigFile(folderPath, [], { preset: 'film night.vmix' });
+        const { trash, trashed } = recordingTrash();
+
+        const report = await createPresetFileRecursively(folderPath, '', false, '', { trash });
+
+        assert.deepEqual(trashed, []);
+        assert.deepEqual(report[0].alerts, []);
+        assert.equal(readConfigJson(folderPath).preset, 'Film Night.vmix');
+    });
+});
+
+test('createPresetFileRecursively trashes nothing for a stored preset that is not a plain file name', async () => {
+    await withContentFolder('Film Night', async (folderPath, parentPath) => {
+        fs.writeFileSync(path.join(parentPath, 'Outside.vmix'), '<Preset />');
+        fs.mkdirSync(path.join(folderPath, 'sub'));
+        fs.writeFileSync(path.join(folderPath, 'sub', 'Inner.vmix'), '<Preset />');
+
+        for (const stored of [
+            '../Outside.vmix',
+            '..\\Outside.vmix',
+            'sub/Inner.vmix',
+            'sub\\Inner.vmix',
+            path.join(parentPath, 'Outside.vmix'),
+            '..',
+        ]) {
+            writeConfigFile(folderPath, [], { preset: stored });
+            const { trash, trashed } = recordingTrash();
+
+            await createPresetFileRecursively(folderPath, '', false, '', { trash });
+
+            assert.deepEqual(trashed, [], stored);
+        }
+    });
+});
+
+test('createPresetFileRecursively trashes only .vmix files that are not base presets', async () => {
+    await withContentFolder('Film Night', async (folderPath) => {
+        fs.writeFileSync(path.join(folderPath, 'notes.txt'), '');
+        const { trash, trashed } = recordingTrash();
+
+        for (const stored of ['notes.txt', 'base.vmix']) {
+            writeConfigFile(folderPath, [], { preset: stored });
+            await createPresetFileRecursively(folderPath, '', false, '', { trash });
+        }
+
+        assert.deepEqual(trashed, []);
+    });
+});
+
+test('createPresetFileRecursively trashes nothing when the stored preset file is missing', async () => {
+    await withContentFolder('Film Night', async (folderPath) => {
+        writeConfigFile(folderPath, [], { preset: 'Gone.vmix' });
+        const { trash, trashed } = recordingTrash();
+
+        const report = await createPresetFileRecursively(folderPath, '', false, '', { trash });
+
+        assert.deepEqual(trashed, []);
+        assert.deepEqual(report[0].alerts, []);
+        assert.equal(readConfigJson(folderPath).preset, 'Film Night.vmix');
+    });
+});
+
+test('createPresetFileRecursively warns and carries on when the Recycle Bin move fails', async () => {
+    await withContentFolder('Film Night', async (folderPath) => {
+        fs.writeFileSync(path.join(folderPath, 'Movie Night.vmix'), '<Preset />');
+        writeConfigFile(folderPath, [], { preset: 'Movie Night.vmix' });
+        const { trash, trashed } = recordingTrash(true);
+
+        const report = await createPresetFileRecursively(folderPath, '', false, '', { trash });
+
+        assert.equal(trashed.length, 1);
+        assert.equal(report[0].alerts.length, 1);
+        assert.equal(report[0].alerts[0].type, 'warning');
+        assert.match(report[0].alerts[0].msg, /Could not move the old preset 'Movie Night.vmix'/);
+        assert.match(report[0].alerts[0].msg, /Recycle Bin is unavailable/);
+        assert.equal(fs.existsSync(path.join(folderPath, 'Film Night.vmix')), true);
+        assert.equal(readConfigJson(folderPath).preset, 'Film Night.vmix');
+    });
+});
+
+test('createPresetFileRecursively keeps an unreadable config file as it is', async () => {
+    await withContentFolder('Film Night', async (folderPath) => {
+        fs.writeFileSync(path.join(folderPath, 'folder-player.vfp'), '{ not json');
+
+        await createPresetFileRecursively(folderPath, '', false, '', noTrash);
+
+        assert.equal(
+            fs.readFileSync(path.join(folderPath, 'folder-player.vfp'), 'utf-8'),
+            '{ not json',
+        );
+    });
+});

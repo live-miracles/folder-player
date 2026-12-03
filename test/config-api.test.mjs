@@ -363,3 +363,30 @@ test('getFolderView opens a folder whose config file is invalid JSON and reports
         fs.rmSync(folderPath, { recursive: true, force: true });
     }
 });
+
+test('getFolderState words the alert for the preset left from the folders old name', () => {
+    const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-old-preset-'));
+
+    try {
+        fs.writeFileSync(path.join(folderPath, 'base.vmix'), '<Preset><State /></Preset>');
+        fs.writeFileSync(path.join(folderPath, 'Old name.vmix'), '');
+        fs.writeFileSync(path.join(folderPath, 'Other.vmix'), '');
+        fs.writeFileSync(path.join(folderPath, '01 Video.mp4'), '');
+        writeConfigFile(folderPath, [], { preset: 'Old name.vmix' });
+
+        const alerts = getFolderState(folderPath).alerts.filter((alert) =>
+            alert.msg.includes('.vmix'),
+        );
+
+        assert.equal(alerts.length, 2);
+        const generic = alerts.find((alert) => alert.files);
+        assert.deepEqual(generic.files, ['Other.vmix']);
+        const old = alerts.find((alert) => alert.files?.[0] === 'Old name.vmix');
+        assert.equal(
+            old.msg,
+            "'Old name.vmix' is the preset from the folder's old name; it moves to the Recycle Bin the next time you create the preset.",
+        );
+    } finally {
+        fs.rmSync(folderPath, { recursive: true, force: true });
+    }
+});

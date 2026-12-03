@@ -3,8 +3,8 @@ import path from 'path';
 
 import { getFolderState } from './config-api.js';
 import { FILE_TYPES } from './file-manager.js';
-import type { ItemOptions } from './config-file.js';
-import { addInputs, type BasePreset } from './base-preset.js';
+import { writePresetName, type ItemOptions } from './config-file.js';
+import { addInputs, isBasePresetName, type BasePreset } from './base-preset.js';
 import type { PlaylistItem } from './playlist.js';
 import type { Alert } from './types.js';
 
@@ -12,11 +12,18 @@ type PresetFile = { path: string; type: string; id: string };
 const MAX_TRAVERSED_DIRECTORIES = 1000;
 const MAX_DIRECTORY_ENTRIES = 1000;
 
-export function createPresetFileRecursively(
+export type PresetOptions = {
+    // Moves a file to the Recycle Bin. The generator runs without Electron in tests, so main.ts
+    // passes shell.trashItem.
+    trash: (filePath: string) => Promise<void>;
+};
+
+export async function createPresetFileRecursively(
     folderPath: string,
     enableBus: string,
     collapse: boolean,
-    customParentFolder = '',
+    customParentFolder: string,
+    options: PresetOptions,
 ) {
     const resolvedFolderPath = path.resolve(folderPath);
     if (path.parse(resolvedFolderPath).root === resolvedFolderPath) {
@@ -26,7 +33,7 @@ export function createPresetFileRecursively(
     const report: { folder: string; baseFile: string | null; alerts: Alert[] }[] = [];
     let traversedDirectories = 0;
 
-    function traverseDirectory(currentPath: string) {
+    async function traverseDirectory(currentPath: string) {
         traversedDirectories++;
         if (traversedDirectories > MAX_TRAVERSED_DIRECTORIES) {
             throw new Error(
@@ -47,42 +54,56 @@ export function createPresetFileRecursively(
         const isPlaylist =
             state.config !== null || (currentPath === folderPath && state.items.length > 0);
         if (isPlaylist) {
+            let alerts = state.alerts;
             if (state.basePreset.status === 'found') {
-                createPresetFile(
+                const presetAlerts = await createPresetFile(
                     currentPath,
                     state.basePreset,
                     state.items,
                     enableBus,
                     collapse,
                     customParentFolder,
+                    state.preset,
+                    options,
                 );
+                // What the state alert said would happen has now happened, or failed
+                if (presetAlerts.length > 0 && state.preset) {
+                    alerts = alerts.filter(
+                        (alert) =>
+                            alert.files?.length !== 1 || !sameName(alert.files[0], state.preset!),
+                    );
+                }
+                alerts = [...alerts, ...presetAlerts];
             }
-            report.push({ folder: currentPath, baseFile: state.baseFile, alerts: state.alerts });
+            report.push({ folder: currentPath, baseFile: state.baseFile, alerts });
         }
 
         // Iterate through entries to find subdirectories and recurse
         for (const entry of entries) {
             if (entry.isDirectory()) {
                 const subfolderPath = path.join(currentPath, entry.name);
-                traverseDirectory(subfolderPath);
+                await traverseDirectory(subfolderPath);
             }
         }
     }
 
     // Start the traversal from the initial folderPath provided
-    traverseDirectory(folderPath);
+    await traverseDirectory(folderPath);
 
     return report;
 }
 
-function createPresetFile(
+// Writes the folder's preset and returns alerts about what it did besides that
+async function createPresetFile(
     folderPath: string,
     base: Extract<BasePreset, { status: 'found' }>,
     items: PlaylistItem[],
     enableBus: string,
     collapse: boolean,
     customParentFolder: string,
-) {
+    oldPresetName: string | null,
+    presetOptions: PresetOptions,
+): Promise<Alert[]> {
     console.log('Reading base file: ' + base.path);
     const rewriteSourceParent = path.dirname(path.dirname(base.path));
     const rewriteFilePath = getFilePathRewriter(rewriteSourceParent, customParentFolder);
@@ -116,9 +137,62 @@ function createPresetFile(
         }
     }
 
-    const folderName = path.basename(folderPath);
-    const outputPath = path.join(folderPath, `${folderName}.vmix`);
+    const presetName = `${path.basename(folderPath)}.vmix`;
+    const outputPath = path.join(folderPath, presetName);
     fs.writeFileSync(outputPath, addInputs(base.xml, [...inputsXML, ...overlayInputsXML]), 'utf-8');
+
+    const alerts = await trashOldPreset(folderPath, oldPresetName, presetName, presetOptions);
+    writePresetName(folderPath, presetName);
+    return alerts;
+}
+
+// A folder rename changes the generated preset's name and would leave the old one behind. The
+// config file remembers it; an operator may have changed it in vMix, so it goes to the Recycle Bin.
+async function trashOldPreset(
+    folderPath: string,
+    oldName: string | null,
+    newName: string,
+    { trash }: PresetOptions,
+): Promise<Alert[]> {
+    if (!oldName || !isTrashablePreset(folderPath, oldName, newName)) return [];
+
+    try {
+        await trash(path.join(folderPath, oldName));
+    } catch (err) {
+        const reason = err instanceof Error ? ` (${err.message})` : '';
+        return [
+            {
+                key: '',
+                type: 'warning',
+                msg: `Could not move the old preset '${oldName}' to the Recycle Bin${reason}.`,
+            },
+        ];
+    }
+    return [
+        {
+            key: '',
+            type: 'warning',
+            msg: `Moved the old preset '${oldName}' to the Recycle Bin (the folder was renamed).`,
+        },
+    ];
+}
+
+function sameName(a: string, b: string) {
+    return a.toLowerCase() === b.toLowerCase();
+}
+
+function isTrashablePreset(folderPath: string, oldName: string, newName: string) {
+    // Windows paths are case-insensitive: renaming `film night` to `Film Night` keeps the file
+    if (sameName(oldName, newName)) return false;
+    // The name comes from a file that could have been edited by hand: only a plain file name
+    if (/[\\/:]/.test(oldName) || oldName.includes('..')) return false;
+    if (!/\.vmix$/i.test(oldName) || isBasePresetName(oldName)) return false;
+
+    try {
+        return fs.statSync(path.join(folderPath, oldName)).isFile();
+    } catch {
+        return false;
+    }
 }
 
 export function getRewrittenFilePath(

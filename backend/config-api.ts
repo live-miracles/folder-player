@@ -25,7 +25,7 @@ export function getFolderState(folderPath: string) {
 
     const alerts: Alert[] = [
         ...getBasePresetAlerts(basePreset, config ?? new Map()),
-        ...getExtraPresetAlerts(folderPath),
+        ...getExtraPresetAlerts(folderPath, configFile?.preset ?? null),
         ...playlist.alerts,
         ...(configFile?.alerts ?? []),
     ].sort((a, b) => compareFiles(a.key, b.key));
@@ -33,6 +33,7 @@ export function getFolderState(folderPath: string) {
     return {
         folder: folderPath,
         config,
+        preset: configFile?.preset ?? null,
         files,
         items: playlist.items,
         alerts,
@@ -74,17 +75,33 @@ export function getFolderView(folderPath: string) {
     };
 }
 
-function getExtraPresetAlerts(folderPath: string): Alert[] {
+// storedPreset is the preset the config file says was generated last: when it is still here
+// under another name than the folder's, the folder was renamed
+function getExtraPresetAlerts(folderPath: string, storedPreset: string | null): Alert[] {
     const extraPresets = getExtraPresetNames(folderPath);
-    if (extraPresets.length === 0) return [];
-    return [
-        {
+    const oldPreset = extraPresets.find(
+        (name) => name.toLowerCase() === storedPreset?.toLowerCase(),
+    );
+    const others = extraPresets.filter((name) => name !== oldPreset);
+
+    const alerts: Alert[] = [];
+    if (others.length > 0) {
+        alerts.push({
             key: '',
             type: ALERT.WARNING,
             msg: `Folder has additional .vmix presets besides the base and the generated one. This can be confusing for operators.`,
-            files: extraPresets,
-        },
-    ];
+            files: others,
+        });
+    }
+    if (oldPreset) {
+        alerts.push({
+            key: '',
+            type: ALERT.WARNING,
+            msg: `'${oldPreset}' is the preset from the folder's old name; it moves to the Recycle Bin the next time you create the preset.`,
+            files: [oldPreset],
+        });
+    }
+    return alerts;
 }
 
 function isFolderReadError(error: unknown) {

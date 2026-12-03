@@ -79,8 +79,14 @@ function isJsonObject(value: unknown): value is Json {
 
 // ===== Reading =====
 
+export type ReadConfig = {
+    config: FolderConfig;
+    alerts: Alert[];
+    preset: string | null; // file name of the last preset generated in the folder
+};
+
 // null when the folder has no config file
-export function readConfig(folderPath: string): { config: FolderConfig; alerts: Alert[] } | null {
+export function readConfig(folderPath: string): ReadConfig | null {
     let text: string;
     try {
         text = fs.readFileSync(path.join(folderPath, CONFIG_FILE_NAME), 'utf-8');
@@ -90,22 +96,27 @@ export function readConfig(folderPath: string): { config: FolderConfig; alerts: 
         }
         return readLegacyConfig(folderPath);
     }
-    return parseConfig(text);
+    return parseConfigFile(text);
 }
 
 // A file that can't be read still counts as a config file, so its folder opens and the page can
 // show why; saving replaces it
-function unreadable(err: unknown) {
+function unreadable(err: unknown): ReadConfig {
     const reason = err instanceof Error ? err.message : String(err);
     const alert: Alert = {
         key: '',
         type: 'error',
         msg: `The config file can't be read: ${reason}`,
     };
-    return { config: new Map() as FolderConfig, alerts: [alert] };
+    return { config: new Map(), alerts: [alert], preset: null };
 }
 
-export function parseConfig(text: string): { config: FolderConfig; alerts: Alert[] } {
+export function parseConfig(text: string) {
+    const { config, alerts } = parseConfigFile(text);
+    return { config, alerts };
+}
+
+function parseConfigFile(text: string): ReadConfig {
     let data: unknown;
     try {
         data = JSON.parse(text);
@@ -140,7 +151,8 @@ export function parseConfig(text: string): { config: FolderConfig; alerts: Alert
         config.set(key, parseItem(rawItem as Json, key, warn));
     }
 
-    return { config, alerts };
+    const preset = typeof data.preset === 'string' && data.preset !== '' ? data.preset : null;
+    return { config, alerts, preset };
 }
 
 // '03' → '3'; null when the item has no key made of a number and an optional _number
@@ -207,14 +219,14 @@ function readNumber(
     );
 }
 
-function readLegacyConfig(folderPath: string) {
+function readLegacyConfig(folderPath: string): ReadConfig | null {
     let text: string;
     try {
         text = fs.readFileSync(path.join(folderPath, LEGACY_CONFIG_FILE_NAME), 'utf-8');
     } catch {
         return null;
     }
-    return parseLegacyConfig(text);
+    return { ...parseLegacyConfig(text), preset: null };
 }
 
 // The text format of folder-player.txt. Words it doesn't recognise are dropped: no newer text
@@ -374,26 +386,45 @@ function saveRawConfig(folderPath: string, update: (raw: Json) => void) {
     }
 }
 
-export function writeConfig(folderPath: string, config: FolderConfig) {
+// The items for the file: `config` merged into the raw items on disk
+function mergeItems(config: FolderConfig, rawItems: unknown): unknown[] {
     const keys = Array.from(config.keys()).sort(compareFiles);
-    for (const key of keys) validateItem(key, { ...defaultItemOptions(), ...config.get(key)! });
+    const rawByKey = new Map<string, Json>();
+    const unkeyed: unknown[] = []; // items this version can't place: kept as they are
+    for (const rawItem of Array.isArray(rawItems) ? rawItems : []) {
+        const key = normaliseKey(rawItem);
+        if (key === null) unkeyed.push(rawItem);
+        else if (!rawByKey.has(key)) rawByKey.set(key, rawItem as Json);
+    }
+
+    const items: unknown[] = [];
+    for (const key of keys) {
+        const options = { ...defaultItemOptions(), ...config.get(key)! };
+        const item = buildItem(key, options, rawByKey.get(key));
+        if (item) items.push(item);
+    }
+    return [...items, ...unkeyed];
+}
+
+export function writeConfig(folderPath: string, config: FolderConfig) {
+    for (const [key, options] of config) validateItem(key, { ...defaultItemOptions(), ...options });
 
     saveRawConfig(folderPath, (raw) => {
-        const rawItems = Array.isArray(raw.items) ? raw.items : [];
-        const rawByKey = new Map<string, Json>();
-        const unkeyed: unknown[] = []; // items this version can't place: kept as they are
-        for (const rawItem of rawItems) {
-            const key = normaliseKey(rawItem);
-            if (key === null) unkeyed.push(rawItem);
-            else if (!rawByKey.has(key)) rawByKey.set(key, rawItem as Json);
-        }
+        raw.items = mergeItems(config, raw.items);
+    });
+}
 
-        const items: unknown[] = [];
-        for (const key of keys) {
-            const options = { ...defaultItemOptions(), ...config.get(key)! };
-            const item = buildItem(key, options, rawByKey.get(key));
-            if (item) items.push(item);
-        }
-        raw.items = [...items, ...unkeyed];
+// Records the file name of the preset just generated in the folder. Creates the config file when
+// the folder has none, and moves the items of a legacy folder-player.txt into it. Does nothing
+// when the .vfp file is there but can't be read: saving would replace the options in it, and the
+// page already reports the problem.
+export function writePresetName(folderPath: string, fileName: string) {
+    const filePath = path.join(folderPath, CONFIG_FILE_NAME);
+    if (fs.existsSync(filePath) && readRawConfig(folderPath) === null) return;
+
+    const legacy = fs.existsSync(filePath) ? null : readLegacyConfig(folderPath);
+    saveRawConfig(folderPath, (raw) => {
+        raw.preset = fileName;
+        if (legacy) raw.items = mergeItems(legacy.config, raw.items);
     });
 }

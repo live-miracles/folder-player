@@ -90,7 +90,9 @@ ipcMain.handle('select-play-folder', async (_, currentFolder?: string) => {
 });
 
 ipcMain.handle('create-preset', (_, { folderPath, enableBus, collapse, customParentFolder }) => {
-    return createPresetFileRecursively(folderPath, enableBus, collapse, customParentFolder);
+    return createPresetFileRecursively(folderPath, enableBus, collapse, customParentFolder, {
+        trash: (filePath) => shell.trashItem(filePath),
+    });
 });
 
 ipcMain.handle('get-folder-preview-images', async (_, folderPath) =>
