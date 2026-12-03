@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { getConfigSubfolders, getFolderState, getFolderView } from '../dist/config-api.js';
-import { writeConfigFile } from './write-config.mjs';
+import { getConfigSubfolders, getFolderState, getFolderView } from '../backend/config-api.js';
+import { writeConfigFile } from './write-config.js';
 
 test('getFolderState includes issue file names in file-specific alerts', () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-config-'));
@@ -264,7 +264,7 @@ test('getFolderState warns about out-of-range values in the config file', () => 
 
         const state = getFolderState(folderPath);
 
-        assert.equal(state.config.get('1').volume, 100);
+        assert.equal(state.config!.get('1')!.volume, 100);
         assert.deepEqual(
             state.alerts.map((alert) => [alert.key, alert.type]),
             [['1', 'warning']],
@@ -307,7 +307,7 @@ test('getFolderView warns last about a missing config file and sends playlist it
         const view = getFolderView(folderPath);
 
         assert.equal(view.isContainer, false);
-        assert.equal(view.alerts.at(-1).msg, 'No config file in the folder.');
+        assert.equal(view.alerts.at(-1)!.msg, 'No config file in the folder.');
         assert.deepEqual(
             view.items.map((item) => [item.key, item.overlay?.type ?? null]),
             [
@@ -380,10 +380,10 @@ test('getFolderState words the alert for the preset left from the folders old na
 
         assert.equal(alerts.length, 2);
         const generic = alerts.find((alert) => alert.files);
-        assert.deepEqual(generic.files, ['Other.vmix']);
+        assert.deepEqual(generic!.files, ['Other.vmix']);
         const old = alerts.find((alert) => alert.files?.[0] === 'Old name.vmix');
         assert.equal(
-            old.msg,
+            old!.msg,
             "'Old name.vmix' is the preset from the folder's old name; it moves to the Recycle Bin the next time you create the preset.",
         );
     } finally {

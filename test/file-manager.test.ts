@@ -10,7 +10,7 @@ import {
     getFolderFiles,
     getLeadingKeys,
     getLeadingNumbers,
-} from '../dist/file-manager.js';
+} from '../backend/file-manager.js';
 
 test('getLeadingNumbers parses primary and secondary numeric prefixes', () => {
     assert.deepEqual(getLeadingNumbers('04_Sadhguru_IECO and Possiblities.mp4'), [4, -1]);

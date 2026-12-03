@@ -1,4 +1,5 @@
 dist
+dist-test
 bundle.js
 bundle.json
 package-lock.json

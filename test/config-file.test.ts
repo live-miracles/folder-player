@@ -7,16 +7,17 @@ import test from 'node:test';
 import {
     defaultItemOptions,
     hasConfigFile,
+    type FolderConfig,
     parseConfig,
     parseLegacyConfig,
     readConfig,
     writeConfig,
-} from '../dist/config-file.js';
+} from '../backend/config-file.js';
 
 const VFP = 'folder-player.vfp';
 const TXT = 'folder-player.txt';
 
-function withFolder(run) {
+function withFolder<T>(run: (folderPath: string) => T) {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-config-file-'));
     try {
         return run(folderPath);
@@ -25,10 +26,11 @@ function withFolder(run) {
     }
 }
 
-const readJson = (folderPath) => JSON.parse(fs.readFileSync(path.join(folderPath, VFP), 'utf-8'));
+const readJson = (folderPath: string) =>
+    JSON.parse(fs.readFileSync(path.join(folderPath, VFP), 'utf-8'));
 
 // Saves `config` over a file that holds `existing` and returns what is on disk afterwards
-function saveOver(existing, config) {
+function saveOver(existing: unknown, config: FolderConfig) {
     return withFolder((folderPath) => {
         fs.writeFileSync(path.join(folderPath, VFP), JSON.stringify(existing));
         writeConfig(folderPath, config);
@@ -62,8 +64,8 @@ test('parseConfig reads item options with defaults filled in', () => {
         loop: true,
         volume: 150,
     });
-    assert.equal(config.get('5').seconds, 5);
-    assert.equal(config.get('5').volume, 100);
+    assert.equal(config.get('5')!.seconds, 5);
+    assert.equal(config.get('5')!.volume, 100);
     assert.deepEqual(alerts, []);
 });
 
@@ -87,7 +89,7 @@ test('writeConfig and readConfig round-trip every option', () => {
         ]);
         writeConfig(folderPath, config);
 
-        const result = readConfig(folderPath);
+        const result = readConfig(folderPath)!;
         assert.deepEqual(result.config, config);
         assert.deepEqual(result.alerts, []);
     });
@@ -139,7 +141,7 @@ test('writeConfig leaves out keys that only have types', () => {
         );
 
         assert.deepEqual(
-            readJson(folderPath).items.map((item) => item.key),
+            readJson(folderPath).items.map((item: { key: string }) => item.key),
             ['2'],
         );
     });
@@ -156,7 +158,7 @@ test('writeConfig sorts keys in playlist order: 3_1 after 3 and before 10', () =
         writeConfig(folderPath, config);
 
         assert.deepEqual(
-            readJson(folderPath).items.map((item) => item.key),
+            readJson(folderPath).items.map((item: { key: string }) => item.key),
             ['2', '3', '3_1', '3_2', '10'],
         );
     });
@@ -241,7 +243,7 @@ test('readConfig reports invalid JSON as an error on the whole folder', () => {
     withFolder((folderPath) => {
         fs.writeFileSync(path.join(folderPath, VFP), '{ not json');
 
-        const result = readConfig(folderPath);
+        const result = readConfig(folderPath)!;
 
         assert.equal(result.config.size, 0);
         assert.equal(result.alerts.length, 1);
@@ -281,7 +283,7 @@ test('parseConfig warns about a file from a newer version and still reads what i
         JSON.stringify({ version: 2, items: [{ key: '1', cam: true, newer: 1 }] }),
     );
 
-    assert.equal(config.get('1').cam, true);
+    assert.equal(config.get('1')!.cam, true);
     assert.equal(alerts.length, 1);
     assert.equal(alerts[0].key, '');
     assert.equal(alerts[0].type, 'warning');
@@ -311,8 +313,8 @@ test('parseLegacyConfig reads the text format and drops words it does not know',
         loop: true,
         volume: 150,
     });
-    assert.equal(config.get('5').seconds, 5);
-    assert.deepEqual(config.get('5').types, ['Photos']);
+    assert.equal(config.get('5')!.seconds, 5);
+    assert.deepEqual(config.get('5')!.types, ['Photos']);
     assert.deepEqual(alerts, []);
 });
 
@@ -320,14 +322,14 @@ test('parseLegacyConfig splits a shared + line into one item per key', () => {
     const { config } = parseLegacyConfig('03+08 cam');
 
     assert.deepEqual([...config.keys()], ['3', '8']);
-    assert.equal(config.get('8').cam, true);
+    assert.equal(config.get('8')!.cam, true);
 });
 
 test('parseLegacyConfig warns about out-of-range values and uses the defaults', () => {
     const { config, alerts } = parseLegacyConfig('3 2000% 0s');
 
-    assert.equal(config.get('3').volume, 100);
-    assert.equal(config.get('3').seconds, 10);
+    assert.equal(config.get('3')!.volume, 100);
+    assert.equal(config.get('3')!.seconds, 10);
     assert.equal(alerts.length, 2);
     assert.equal(alerts[0].key, '3');
     assert.equal(alerts[0].type, 'warning');
@@ -339,7 +341,7 @@ test('readConfig reads a legacy folder-player.txt when there is no .vfp file', (
     withFolder((folderPath) => {
         fs.writeFileSync(path.join(folderPath, TXT), '1 Video cam 80%\r\n7 mic');
 
-        const { config } = readConfig(folderPath);
+        const { config } = readConfig(folderPath)!;
 
         assert.deepEqual(config.get('1'), {
             ...defaultItemOptions(),
@@ -347,7 +349,7 @@ test('readConfig reads a legacy folder-player.txt when there is no .vfp file', (
             cam: true,
             volume: 80,
         });
-        assert.equal(config.get('7').mic, true);
+        assert.equal(config.get('7')!.mic, true);
         // Reading never changes files
         assert.deepEqual(fs.readdirSync(folderPath), [TXT]);
     });
@@ -361,14 +363,14 @@ test('readConfig prefers the .vfp file over a legacy .txt', () => {
             JSON.stringify({ version: 1, items: [{ key: '9', loop: true }] }),
         );
 
-        assert.deepEqual([...readConfig(folderPath).config.keys()], ['9']);
+        assert.deepEqual([...readConfig(folderPath)!.config.keys()], ['9']);
     });
 });
 
 test('writeConfig deletes the legacy .txt after saving the .vfp', () => {
     withFolder((folderPath) => {
         fs.writeFileSync(path.join(folderPath, TXT), '1 cam');
-        const { config } = readConfig(folderPath);
+        const { config } = readConfig(folderPath)!;
 
         writeConfig(folderPath, config);
 

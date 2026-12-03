@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { createPresetFileRecursively, getRewrittenFilePath } from '../dist/preset-generator.js';
-import { writeConfigFile } from './write-config.mjs';
+import { createPresetFileRecursively, getRewrittenFilePath } from '../backend/preset-generator.js';
+import { writeConfigFile } from './write-config.js';
 
 const noTrash = { trash: async () => {} };
 
@@ -322,12 +322,15 @@ test('createPresetFileRecursively reads seconds and volume from item options', a
     }
 });
 
-function escapeRegExp(text) {
+function escapeRegExp(text: string) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 // A content folder with a base preset and one video, named `folderName`, in a temp parent
-async function withContentFolder(folderName, run) {
+async function withContentFolder<T>(
+    folderName: string,
+    run: (folderPath: string, parentPath: string) => Promise<T>,
+) {
     const parentPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-preset-name-'));
     const folderPath = path.join(parentPath, folderName);
     try {
@@ -341,17 +344,17 @@ async function withContentFolder(folderName, run) {
 }
 
 function recordingTrash(fail = false) {
-    const trashed = [];
+    const trashed: string[] = [];
     return {
         trashed,
-        trash: async (filePath) => {
+        trash: async (filePath: string) => {
             trashed.push(filePath);
             if (fail) throw new Error('Recycle Bin is unavailable');
         },
     };
 }
 
-const readConfigJson = (folderPath) =>
+const readConfigJson = (folderPath: string) =>
     JSON.parse(fs.readFileSync(path.join(folderPath, 'folder-player.vfp'), 'utf-8'));
 
 test('createPresetFileRecursively records the preset name in a folder without a config file', async () => {

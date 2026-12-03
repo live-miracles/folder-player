@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { defaultItemOptions } from '../dist/config-file.js';
-import { buildPlaylist } from '../dist/playlist.js';
+import { defaultItemOptions, type ItemOptions } from '../backend/config-file.js';
+import { buildPlaylist, type FolderFile } from '../backend/playlist.js';
 
-const file = (name, type) => ({ path: `C:\\content\\${name}`, type, id: name });
-const files = (entries) => new Map(entries);
-const config = (entries) =>
+const file = (name: string, type: string): FolderFile => ({
+    path: `C:\\content\\${name}`,
+    type,
+    id: name,
+});
+const files = (entries: [string, FolderFile[]][]) => new Map(entries);
+const config = (entries: [string, Partial<ItemOptions>][]) =>
     new Map(entries.map(([key, options]) => [key, { ...defaultItemOptions(), ...options }]));
 
 test('buildPlaylist puts an overlay above audio, after Mic and Cam', () => {

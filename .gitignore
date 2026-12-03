@@ -8,3 +8,4 @@ dist/
 .env
 release/
 __pycache__/
+dist-test/
