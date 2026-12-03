@@ -334,17 +334,9 @@ document
     .getElementById('clear-play-folder-btn')!
     .addEventListener('click', () => setPlayFolder(''));
 
-createPresetBtn.addEventListener('click', async () => {
-    const folderPath = playFolderInput.value;
-
-    if (!folderPath) {
-        alert('Please select the content folder.');
-        return;
-    }
-
-    addRecentFolder(folderPath);
-    createPresetBtn.disabled = true;
-
+// Generates the preset(s) for the folder with the preset settings from the home page and shows
+// the report. Errors are shown here too.
+async function generatePreset(folderPath: string) {
     const enableBus = enableBusInput.value;
     const collapse = collapseInputsInput.value === '1';
     const customParentFolder = customParentFolderInput.value.trim();
@@ -407,6 +399,21 @@ createPresetBtn.addEventListener('click', async () => {
         (document.getElementById('create-preset-alerts') as any).showModal();
     } catch (err) {
         showErrorAlert(err);
+    }
+}
+
+createPresetBtn.addEventListener('click', async () => {
+    const folderPath = playFolderInput.value;
+
+    if (!folderPath) {
+        alert('Please select the content folder.');
+        return;
+    }
+
+    addRecentFolder(folderPath);
+    createPresetBtn.disabled = true;
+    try {
+        await generatePreset(folderPath);
     } finally {
         createPresetBtn.disabled = false;
     }
@@ -483,6 +490,7 @@ document.addEventListener('open-config-folder', async (event) => {
 
 const saveConfigBtn = document.getElementById('save-config-btn') as HTMLButtonElement;
 const refreshConfigBtn = document.getElementById('refresh-config-btn') as HTMLButtonElement;
+const generatePresetBtn = document.getElementById('generate-preset-btn') as HTMLButtonElement;
 refreshConfigBtn.addEventListener('click', async () => {
     const folderPath = getConfigFolder();
 
@@ -503,13 +511,8 @@ refreshConfigBtn.addEventListener('click', async () => {
     }
 });
 
-saveConfigBtn.addEventListener('click', async () => {
-    const folderPath = getConfigFolder();
-
-    if (!folderPath) {
-        showErrorAlert('Content folder is not found.');
-        return;
-    }
+// Saves the edited config and reloads the page from the file. False when the save failed.
+async function saveConfig(folderPath: string) {
     saveConfigBtn.disabled = true;
     try {
         const config = getEditedConfig();
@@ -517,9 +520,38 @@ saveConfigBtn.addEventListener('click', async () => {
         showSuccessAlert('Config Saved');
         // Reload so the saved options, alerts and Save button state all reflect the file
         renderConfigPage(await window.api.getFolderState(folderPath));
+        return true;
     } catch (err) {
         showErrorAlert(err);
         saveConfigBtn.disabled = false;
+        return false;
+    }
+}
+
+saveConfigBtn.addEventListener('click', async () => {
+    const folderPath = getConfigFolder();
+
+    if (!folderPath) {
+        showErrorAlert('Content folder is not found.');
+        return;
+    }
+    await saveConfig(folderPath);
+});
+
+// Saves unsaved edits first, so the preset is built from what the page shows
+generatePresetBtn.addEventListener('click', async () => {
+    const folderPath = getConfigFolder();
+
+    if (!folderPath) {
+        showErrorAlert('Content folder is not found.');
+        return;
+    }
+    generatePresetBtn.disabled = true;
+    try {
+        if (!saveConfigBtn.disabled && !(await saveConfig(folderPath))) return;
+        await generatePreset(folderPath);
+    } finally {
+        generatePresetBtn.disabled = false;
     }
 });
 
