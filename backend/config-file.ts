@@ -355,6 +355,31 @@ function buildItem(key: string, options: ItemOptions, rawItem: Json | undefined)
     return Object.assign(item, Object.fromEntries(unknown));
 }
 
+// Writes through a temp file and renames it over the target. On Windows the rename fails with
+// EPERM/EBUSY/EACCES while another program (a sync client, antivirus, the Explorer preview pane)
+// has the target open, so it is retried briefly, and if it still fails the content is written
+// straight into the file instead, which those programs usually allow.
+function writeFileAtomically(filePath: string, content: string) {
+    const tempPath = `${filePath}.tmp`;
+    fs.writeFileSync(tempPath, content, 'utf-8');
+    try {
+        for (let attempt = 0; ; attempt++) {
+            try {
+                fs.renameSync(tempPath, filePath);
+                return;
+            } catch (error) {
+                const code = (error as NodeJS.ErrnoException).code;
+                if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') throw error;
+                if (attempt >= 4) break;
+                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50 * (attempt + 1));
+            }
+        }
+        fs.writeFileSync(filePath, content, 'utf-8');
+    } finally {
+        fs.rmSync(tempPath, { force: true });
+    }
+}
+
 // Applies `update` to the raw JSON on disk (or a new file) and writes it back atomically.
 // The legacy folder-player.txt goes only after the new file is in place.
 function saveRawConfig(folderPath: string, update: (raw: Json) => void) {
@@ -375,9 +400,7 @@ function saveRawConfig(folderPath: string, update: (raw: Json) => void) {
     Object.assign(data, rest);
 
     const filePath = path.join(folderPath, CONFIG_FILE_NAME);
-    const tempPath = `${filePath}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify(data, null, 4) + '\n', 'utf-8');
-    fs.renameSync(tempPath, filePath);
+    writeFileAtomically(filePath, JSON.stringify(data, null, 4) + '\n');
 
     try {
         fs.rmSync(path.join(folderPath, LEGACY_CONFIG_FILE_NAME), { force: true });

@@ -403,3 +403,16 @@ test('hasConfigFile is true for either file name', () => {
         assert.equal(hasConfigFile(folderPath), true);
     });
 });
+
+test('writeConfig falls back to writing in place when the rename keeps failing with EPERM', (t) => {
+    withFolder((folderPath) => {
+        fs.writeFileSync(path.join(folderPath, VFP), JSON.stringify({ version: 1, items: [] }));
+        t.mock.method(fs, 'renameSync', () => {
+            throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+        });
+        const config: FolderConfig = new Map([['03', { ...defaultItemOptions(), cam: true }]]);
+        writeConfig(folderPath, config);
+        assert.equal(readJson(folderPath).items.length, 1);
+        assert.equal(fs.existsSync(path.join(folderPath, `${VFP}.tmp`)), false);
+    });
+});
