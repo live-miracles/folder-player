@@ -1,6 +1,6 @@
 {
     "name": "vmix-folder-player",
-    "version": "7.1.2",
+    "version": "7.1.3",
     "description": "Turn a folder of numbered media files into a ready-to-open vMix preset.",
     "main": "dist/main.js",
     "scripts": {
