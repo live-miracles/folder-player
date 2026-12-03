@@ -36,7 +36,7 @@
                 "ext": "vfp",
                 "name": "vMix Folder Player config",
                 "description": "vMix Folder Player config",
-                "icon": "ui/icon-256.ico"
+                "icon": "ui/file-icon.ico"
             }
         ],
         "win": {
