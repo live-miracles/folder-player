@@ -31,6 +31,14 @@
             "dist/**/*",
             "ui/**/*"
         ],
+        "fileAssociations": [
+            {
+                "ext": "vfp",
+                "name": "vMix Folder Player config",
+                "description": "vMix Folder Player config",
+                "icon": "ui/icon-256.ico"
+            }
+        ],
         "win": {
             "target": "nsis",
             "icon": "ui/icon-256.ico"

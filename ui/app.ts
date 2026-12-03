@@ -147,6 +147,11 @@ function init() {
 
     setPlayFolder(localStorage.getItem(STORAGE_KEYS.PLAY_FOLDER) ?? getRecentFolders()[0] ?? '');
     renderRecentFolders();
+
+    // The app was started by opening a folder-player.vfp file
+    window.api.getLaunchFolder().then((folder) => {
+        if (folder) openConfigForFolder(folder);
+    });
 }
 
 // ===== Page Zooming like in Chrome =====
@@ -266,7 +271,7 @@ function removeRecentFolder(folderPath: string) {
     renderRecentFolders(); // Re-render the list after deletion
 }
 
-editConfigBtn.addEventListener('click', async () => {
+editConfigBtn.addEventListener('click', () => {
     const folderPath = playFolderInput.value;
 
     if (!folderPath) {
@@ -274,9 +279,19 @@ editConfigBtn.addEventListener('click', async () => {
         return;
     }
 
+    openConfigForFolder(folderPath);
+});
+
+// Shows the config page for a folder: from the Edit button, or from opening its config file
+async function openConfigForFolder(folderPath: string) {
+    // The config page keeps its edits while it is hidden, so only ask when it is showing
+    const isConfigPageShowing = !configPage.classList.contains('hidden');
+    if (isConfigPageShowing && !(await confirmDiscardChanges())) return;
+
     editConfigBtn.disabled = true;
     try {
         const state = await window.api.getFolderState(folderPath);
+        setPlayFolder(folderPath);
         configFolderStack = [folderPath];
         updateConfigBackButton();
         renderConfigPage(state);
@@ -294,7 +309,9 @@ editConfigBtn.addEventListener('click', async () => {
     } finally {
         editConfigBtn.disabled = false;
     }
-});
+}
+
+window.api.onOpenFolder(openConfigForFolder);
 
 selectPlayFolderBtn.addEventListener('click', async () => {
     selectPlayFolderBtn.disabled = true;

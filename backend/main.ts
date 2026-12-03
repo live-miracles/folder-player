@@ -16,6 +16,43 @@ const __dirname = path.dirname(__filename);
 
 let mainWindow: BrowserWindow;
 
+// Opening a folder-player.vfp file starts the app (or reaches the running one) with the file as an
+// argument. In dev the arguments also hold `.` and Electron's own, so look for the extension.
+function findLaunchFolder(argv: string[], workingDirectory = process.cwd()): string | null {
+    for (const arg of argv) {
+        if (!arg.toLowerCase().endsWith('.vfp')) continue;
+        const filePath = path.resolve(workingDirectory, arg);
+        try {
+            if (fs.statSync(filePath).isFile()) return path.dirname(filePath);
+        } catch {
+            // not a file we can open: try the next argument
+        }
+    }
+    return null;
+}
+
+// The folder the first launch was asked to open, until the page asks for it
+let launchFolder = findLaunchFolder(process.argv);
+
+const hasInstanceLock = app.requestSingleInstanceLock();
+if (!hasInstanceLock) app.quit();
+
+app.on('second-instance', (_event, argv, workingDirectory) => {
+    const folder = findLaunchFolder(argv, workingDirectory);
+
+    if (!mainWindow) {
+        if (folder) launchFolder = folder;
+        return;
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+
+    if (!folder) return;
+    // A page that is still loading asks for the folder itself when it starts
+    if (mainWindow.webContents.isLoading()) launchFolder = folder;
+    else mainWindow.webContents.send('open-folder', folder);
+});
+
 function createWindow(): void {
     console.log(__dirname, path.join(__dirname, 'preload.js'));
     mainWindow = new BrowserWindow({
@@ -41,6 +78,8 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+    if (!hasInstanceLock) return;
+
     createWindow();
 
     autoUpdater.autoDownload = false;
@@ -87,6 +126,12 @@ ipcMain.handle('select-play-folder', async (_, currentFolder?: string) => {
 
     const result = dialog.showOpenDialogSync(mainWindow, options);
     return result?.[0] ?? null;
+});
+
+ipcMain.handle('get-launch-folder', () => {
+    const folder = launchFolder;
+    launchFolder = null;
+    return folder;
 });
 
 ipcMain.handle('create-preset', (_, { folderPath, enableBus, collapse, customParentFolder }) => {

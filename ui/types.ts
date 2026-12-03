@@ -54,6 +54,8 @@ export interface FolderPlayerApi {
         collapse: boolean,
         customParentFolder: string,
     ): Promise<PresetReport[]>;
+    getLaunchFolder(): Promise<string | null>;
+    onOpenFolder(cb: (folder: string) => void): void;
     getFolderPreviewImages(folderPath: string): Promise<{ paths: string[]; total: number }>;
     getFolderState(folderPath: string): Promise<FolderView>;
     saveFolderConfig(data: { folderPath: string; config: [string, ItemOptions][] }): Promise<void>;

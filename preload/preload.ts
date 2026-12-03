@@ -23,6 +23,9 @@ contextBridge.exposeInMainWorld('api', {
             collapse,
             customParentFolder,
         }),
+    getLaunchFolder: () => ipcRenderer.invoke('get-launch-folder'),
+    onOpenFolder: (cb: (folder: string) => void) =>
+        ipcRenderer.on('open-folder', (_, folder) => cb(folder)),
     getFolderPreviewImages: (folderPath: string) =>
         ipcRenderer.invoke('get-folder-preview-images', folderPath),
     getFolderState: (folderPath: string) => ipcRenderer.invoke('get-folder-state', folderPath),
