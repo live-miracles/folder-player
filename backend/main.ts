@@ -85,8 +85,8 @@ app.whenReady().then(() => {
     autoUpdater.autoDownload = false;
     autoUpdater.checkForUpdates();
 
-    autoUpdater.on('update-available', () => {
-        mainWindow.webContents.send('update-available');
+    autoUpdater.on('update-available', (info) => {
+        mainWindow.webContents.send('update-available', info.version);
     });
 
     autoUpdater.on('download-progress', (p) => {

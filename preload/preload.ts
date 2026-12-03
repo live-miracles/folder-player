@@ -2,7 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 // Keep in step with FolderPlayerApi in ui/types.ts
 contextBridge.exposeInMainWorld('api', {
-    onUpdateAvailable: (cb: () => void) => ipcRenderer.on('update-available', cb),
+    onUpdateAvailable: (cb: (version: string) => void) =>
+        ipcRenderer.on('update-available', (_, version) => cb(version)),
     onUpdateProgress: (cb: (progress: number) => void) =>
         ipcRenderer.on('update-progress', (_, p) => cb(p)),
     onUpdateReady: (cb: () => void) => ipcRenderer.on('update-ready', cb),

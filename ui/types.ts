@@ -42,7 +42,7 @@ export type PresetReport = { folder: string; baseFile: string | null; alerts: Al
 // Mirrors preload/preload.ts. The preload, backend and ui are compiled separately, so this is
 // kept in step by hand; keep the channel list there and here the same.
 export interface FolderPlayerApi {
-    onUpdateAvailable(cb: () => void): void;
+    onUpdateAvailable(cb: (version: string) => void): void;
     onUpdateProgress(cb: (progress: number) => void): void;
     onUpdateReady(cb: () => void): void;
     downloadUpdate(): void;

@@ -23,9 +23,9 @@ function showToast() {
     updateToast.classList.remove('hidden');
 }
 
-window.api.onUpdateAvailable(() => {
+window.api.onUpdateAvailable((version: string) => {
     showToast();
-    updateText.innerText = 'A new version is ready to download.';
+    updateText.innerText = `Version ${version} is ready to download.`;
     updateProgress.classList.add('hidden');
     updateBtn.classList.add('hidden');
     updateDownloadBtn.classList.remove('hidden');
