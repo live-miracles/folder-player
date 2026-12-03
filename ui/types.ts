@@ -21,7 +21,6 @@ export type ItemOptions = {
     loop: boolean;
     volume: number;
     seconds: number;
-    extra: string[];
 };
 
 export type ConfigSubfolder = { path: string; relative: string; errors: number; warnings: number };

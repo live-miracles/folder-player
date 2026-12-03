@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { getFolderFiles, compareFiles } from './file-manager.js';
-import { CONFIG_FILE_NAME, getItemOptions, readConfig } from './config-file.js';
+import { getItemOptions, hasConfigFile, readConfig } from './config-file.js';
 import { findBasePreset, getBasePresetAlerts, getExtraPresetNames } from './base-preset.js';
 import { buildPlaylist } from './playlist.js';
 import type { Alert } from './types.js';
@@ -119,7 +119,7 @@ export function getConfigSubfolders(folderPath: string) {
             if (++scanned > MAX_SUBFOLDER_SCAN) return;
 
             const subPath = path.join(currentPath, entry.name);
-            if (fs.existsSync(path.join(subPath, CONFIG_FILE_NAME))) {
+            if (hasConfigFile(subPath)) {
                 let errors = 0;
                 let warnings = 0;
                 try {

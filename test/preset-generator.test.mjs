@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { createPresetFileRecursively, getRewrittenFilePath } from '../dist/preset-generator.js';
+import { writeConfigFile } from './write-config.mjs';
 
 test('getRewrittenFilePath maps files under the rewrite source parent', () => {
     const baseParent = path.join(os.tmpdir(), 'folder-player-base-parent');
@@ -71,7 +72,7 @@ test('createPresetFileRecursively preserves nearby base preset parent folder in 
             path.join(parentPath, 'base file.vmix'),
             '<Preset>\r\n  <State />\r\n</Preset>',
         );
-        fs.writeFileSync(path.join(contentPath, 'folder-player.txt'), '1');
+        writeConfigFile(contentPath);
         fs.writeFileSync(path.join(contentPath, '01 Video.mp4'), '');
 
         createPresetFileRecursively(contentPath, '', false, customParentPath);
@@ -105,9 +106,9 @@ test('createPresetFileRecursively reports missing bases per folder and continues
         fs.mkdirSync(failurePath, { recursive: true });
 
         fs.writeFileSync(path.join(successPath, 'base.vmix'), '<Preset>\r\n<State />\r\n</Preset>');
-        fs.writeFileSync(path.join(successPath, 'folder-player.txt'), '1');
+        writeConfigFile(successPath);
         fs.writeFileSync(path.join(successPath, '01 Video.mp4'), '');
-        fs.writeFileSync(path.join(failurePath, 'folder-player.txt'), '1');
+        writeConfigFile(failurePath);
         fs.writeFileSync(path.join(failurePath, '01 Video.mp4'), '');
 
         const report = createPresetFileRecursively(rootPath, '', false);
@@ -173,7 +174,7 @@ test('createPresetFileRecursively puts Mic before Cam when both are selected', (
                 '<Input Title="Mic" Key="mic-key" />\r\n' +
                 '<State />\r\n</Preset>',
         );
-        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '1 cam mic');
+        writeConfigFile(folderPath, [{ key: '1', cam: true, mic: true }]);
         fs.writeFileSync(path.join(folderPath, '01 Image.jpg'), '');
 
         const report = createPresetFileRecursively(folderPath, '', false);
@@ -198,7 +199,7 @@ test('createPresetFileRecursively uses only Cam for a camera-only image', () => 
             basePath,
             '<Preset>\r\n<Input Title="Cam" Key="cam-key" />\r\n<Input Title="Mic" Key="mic-key" />\r\n<State />\r\n</Preset>',
         );
-        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '1 cam');
+        writeConfigFile(folderPath, [{ key: '1', cam: true }]);
         fs.writeFileSync(path.join(folderPath, '01 Image.jpg'), '');
 
         createPresetFileRecursively(folderPath, '', false);
@@ -220,7 +221,7 @@ test('createPresetFileRecursively emits multiple visuals individually', () => {
 
     try {
         fs.writeFileSync(basePath, '<Preset>\r\n<State />\r\n</Preset>');
-        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '1');
+        writeConfigFile(folderPath);
         fs.writeFileSync(path.join(folderPath, '01 Image.png'), '');
         fs.mkdirSync(path.join(folderPath, '01 Photos'));
 
@@ -242,7 +243,11 @@ test('createPresetFileRecursively reports each missing camera base input once', 
 
     try {
         fs.writeFileSync(basePath, '<Preset>\r\n<State />\r\n</Preset>');
-        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '1 mic\r\n2 cam\r\n3 mic cam');
+        writeConfigFile(folderPath, [
+            { key: '1', mic: true },
+            { key: '2', cam: true },
+            { key: '3', mic: true, cam: true },
+        ]);
         fs.writeFileSync(path.join(folderPath, '01 Image.jpg'), '');
         fs.writeFileSync(path.join(folderPath, '02 Image.jpg'), '');
         fs.writeFileSync(path.join(folderPath, '03 Image.jpg'), '');
@@ -274,7 +279,7 @@ test('createPresetFileRecursively puts camera directly on PowerPoint inputs', ()
             basePath,
             '<Preset>\r\n<Input Title="Cam" Key="cam-key" />\r\n<State />\r\n</Preset>',
         );
-        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '1 cam');
+        writeConfigFile(folderPath, [{ key: '1', cam: true }]);
         fs.writeFileSync(path.join(folderPath, '01 Deck.pptx'), '');
 
         createPresetFileRecursively(folderPath, '', false);
@@ -295,10 +300,10 @@ test('createPresetFileRecursively reads seconds and volume from item options', (
 
     try {
         fs.writeFileSync(path.join(folderPath, 'base.vmix'), '<Preset>\r\n<State />\r\n</Preset>');
-        fs.writeFileSync(
-            path.join(folderPath, 'folder-player.txt'),
-            '1 Photos 5s\r\n2 AudioFile 50%',
-        );
+        writeConfigFile(folderPath, [
+            { key: '1', types: ['Photos'], seconds: 5 },
+            { key: '2', types: ['AudioFile'], volume: 50 },
+        ]);
         fs.mkdirSync(path.join(folderPath, '01 Photos'));
         fs.writeFileSync(path.join(folderPath, '02 Audio.mp3'), '');
 

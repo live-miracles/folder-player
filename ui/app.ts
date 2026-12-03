@@ -344,7 +344,7 @@ createPresetBtn.addEventListener('click', async () => {
 
         if (!reports || reports.length === 0) {
             showErrorAlert(
-                'No media files or `folder-player.txt` config file found in this folder.',
+                'No media files or `folder-player.vfp` config file found in this folder.',
             );
             return;
         }

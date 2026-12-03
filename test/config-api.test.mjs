@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { getConfigSubfolders, getFolderState, getFolderView } from '../dist/config-api.js';
+import { writeConfigFile } from './write-config.mjs';
 
 test('getFolderState includes issue file names in file-specific alerts', () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-config-'));
@@ -49,7 +50,7 @@ test('getFolderState does not warn about an audio-only camera entry', () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-config-camera-audio-'));
 
     try {
-        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '01 cam');
+        writeConfigFile(folderPath, [{ key: '1', cam: true }]);
         fs.writeFileSync(path.join(folderPath, '01 Audio.mp3'), '');
 
         const state = getFolderState(folderPath);
@@ -69,7 +70,10 @@ test('getFolderState reports missing base preset and skips camera and microphone
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-config-no-base-'));
 
     try {
-        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '1 mic\r\n2 cam');
+        writeConfigFile(folderPath, [
+            { key: '1', mic: true },
+            { key: '2', cam: true },
+        ]);
         fs.writeFileSync(path.join(folderPath, '01 Image.jpg'), '');
         fs.writeFileSync(path.join(folderPath, '02 Image.jpg'), '');
 
@@ -125,7 +129,7 @@ test('getFolderState reports ambiguous base presets', () => {
             path.join(folderPath, 'base alternate.vmix'),
             '<Preset><State /></Preset>',
         );
-        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '1 Image');
+        writeConfigFile(folderPath, [{ key: '1', types: ['Image'] }]);
         fs.writeFileSync(path.join(folderPath, '01 Image.jpg'), '');
 
         const alerts = getFolderState(folderPath).alerts;
@@ -148,7 +152,11 @@ test('getFolderState reports each missing base camera or microphone input once',
 
     try {
         fs.writeFileSync(path.join(folderPath, 'base.vmix'), '<Preset>\r\n<State />\r\n</Preset>');
-        fs.writeFileSync(path.join(folderPath, 'folder-player.txt'), '1 mic\r\n2 cam\r\n3 mic cam');
+        writeConfigFile(folderPath, [
+            { key: '1', mic: true },
+            { key: '2', cam: true },
+            { key: '3', mic: true, cam: true },
+        ]);
         fs.writeFileSync(path.join(folderPath, '01 Image.jpg'), '');
         fs.writeFileSync(path.join(folderPath, '02 Image.jpg'), '');
         fs.writeFileSync(path.join(folderPath, '03 Image.jpg'), '');
@@ -225,9 +233,9 @@ test('getConfigSubfolders lists nested folders that have a config file', () => {
         fs.mkdirSync(path.join(root, 'Day 10'));
         fs.mkdirSync(path.join(root, 'Day 2', 'Evening'));
         fs.mkdirSync(path.join(root, 'No config'));
-        fs.writeFileSync(path.join(root, 'Day 2', 'folder-player.txt'), '');
-        fs.writeFileSync(path.join(root, 'Day 10', 'folder-player.txt'), '');
-        fs.writeFileSync(path.join(root, 'Day 2', 'Evening', 'folder-player.txt'), '');
+        writeConfigFile(path.join(root, 'Day 2'));
+        writeConfigFile(path.join(root, 'Day 10'));
+        writeConfigFile(path.join(root, 'Day 2', 'Evening'));
 
         const subfolders = getConfigSubfolders(root);
 
@@ -248,10 +256,9 @@ test('getFolderState warns about out-of-range values in the config file', () => 
 
     try {
         fs.writeFileSync(path.join(folderPath, 'base.vmix'), '<Preset><State /></Preset>');
-        fs.writeFileSync(
-            path.join(folderPath, 'folder-player.txt'),
-            '1 AudioFile Image loop 2000%',
-        );
+        writeConfigFile(folderPath, [
+            { key: '1', types: ['AudioFile', 'Image'], loop: true, volume: 2000 },
+        ]);
         fs.writeFileSync(path.join(folderPath, '01 Audio.mp3'), '');
         fs.writeFileSync(path.join(folderPath, '01 Slide.png'), '');
 
@@ -262,7 +269,7 @@ test('getFolderState warns about out-of-range values in the config file', () => 
             state.alerts.map((alert) => [alert.key, alert.type]),
             [['1', 'warning']],
         );
-        assert.match(state.alerts[0].msg, /Volume 2000% is out of range/);
+        assert.match(state.alerts[0].msg, /Volume 2000 is out of range/);
     } finally {
         fs.rmSync(folderPath, { recursive: true, force: true });
     }
@@ -273,7 +280,7 @@ test('getFolderView treats a folder that only groups configured subfolders as a 
 
     try {
         fs.mkdirSync(path.join(rootPath, 'Day 1'));
-        fs.writeFileSync(path.join(rootPath, 'Day 1', 'folder-player.txt'), '');
+        writeConfigFile(path.join(rootPath, 'Day 1'));
 
         const view = getFolderView(rootPath);
 
@@ -312,6 +319,46 @@ test('getFolderView warns last about a missing config file and sends playlist it
             view.config.map(([key]) => key),
             ['1', '3'],
         );
+    } finally {
+        fs.rmSync(folderPath, { recursive: true, force: true });
+    }
+});
+
+test('getConfigSubfolders finds folders with a .vfp or a legacy .txt config file', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-subs-both-'));
+
+    try {
+        fs.mkdirSync(path.join(root, 'New'));
+        fs.mkdirSync(path.join(root, 'Old'));
+        fs.mkdirSync(path.join(root, 'None'));
+        writeConfigFile(path.join(root, 'New'));
+        fs.writeFileSync(path.join(root, 'Old', 'folder-player.txt'), '1 cam');
+
+        assert.deepEqual(
+            getConfigSubfolders(root).map((sub) => sub.relative),
+            ['New', 'Old'],
+        );
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('getFolderView opens a folder whose config file is invalid JSON and reports why', () => {
+    const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-view-bad-json-'));
+
+    try {
+        fs.writeFileSync(path.join(folderPath, 'base.vmix'), '<Preset><State /></Preset>');
+        fs.writeFileSync(path.join(folderPath, 'folder-player.vfp'), '{ not json');
+        fs.writeFileSync(path.join(folderPath, '01 Video.mp4'), '');
+
+        const view = getFolderView(folderPath);
+
+        assert.equal(view.hasConfig, true);
+        assert.deepEqual(
+            view.alerts.map((alert) => [alert.key, alert.type]),
+            [['', 'error']],
+        );
+        assert.match(view.alerts[0].msg, /The config file can't be read/);
     } finally {
         fs.rmSync(folderPath, { recursive: true, force: true });
     }

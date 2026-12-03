@@ -545,7 +545,7 @@ export function getEditedConfig(): [string, ItemOptions][] {
     const config = new Map(
         (currentConfigState?.config ?? []).map(([key, item]): [string, ItemOptions] => [
             key,
-            { ...item, types: [...item.types], extra: [...item.extra] },
+            { ...item, types: [...item.types] },
         ]),
     );
 
