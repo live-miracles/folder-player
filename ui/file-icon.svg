@@ -49,12 +49,7 @@
     <!-- App badge: folder with play button, centred on the page -->
     <g transform="translate(256 256) scale(0.6) translate(-256 -255)">
         <rect width="512" height="512" fill="url(#waves)" clip-path="url(#folder-clip)" />
-        <polygon
-            points="205,198 205,362 345,280"
-            fill="#e84a4f"
-            stroke="#ffffff"
-            stroke-width="38"
-            stroke-linejoin="round"
-        />
+        <polygon points="201,193 201,367 349,280" fill="#ffffff" stroke="#ffffff" stroke-width="58" stroke-linejoin="round" />
+        <polygon points="201,193 201,367 349,280" fill="#e84a4f" stroke="#e84a4f" stroke-width="16" stroke-linejoin="round" />
     </g>
 </svg>
