@@ -51,7 +51,7 @@ let currentConfigState: ConfigState | null = null;
 let configViewMode: ConfigViewMode = getStoredConfigViewMode();
 
 function getStoredConfigViewMode(): ConfigViewMode {
-    return localStorage.getItem(CONFIG_VIEW_STORAGE_KEY) === 'preview' ? 'preview' : 'list';
+    return localStorage.getItem(CONFIG_VIEW_STORAGE_KEY) === 'list' ? 'list' : 'preview';
 }
 
 export function renderConfigPage(state: ConfigState) {
