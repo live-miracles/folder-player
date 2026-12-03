@@ -9,7 +9,7 @@ The number at the start of a file or folder name that sets its place in the play
 _Avoid_: index, sequence number, prefix
 
 **Config file**:
-The `folder-player.txt` file in a content folder that holds the item options for each key.
+The `folder-player.vfp` file in a content folder: JSON holding the item options for each key and the file name of the preset last generated there.
 _Avoid_: config text, settings file, options file
 
 **Playlist item**:
@@ -29,5 +29,5 @@ The `base.vmix` file a generated preset starts from, found in the content folder
 _Avoid_: template, base file
 
 **Item options**:
-The settings one key has in the config file: its file types, camera, microphone, loop, volume, seconds per slide, and any words the app doesn't recognise.
+The settings one key has in the config file: its file types, camera, microphone, loop, volume and seconds per slide.
 _Avoid_: config entry, option tokens, flags

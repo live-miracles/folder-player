@@ -9,7 +9,7 @@ import path from 'path';
 // Runs before the app loads: reset files earlier runs wrote, and stub native
 // dialogs so the demo never blocks on them
 export function setup({ dialog }) {
-    for (const f of ['folder-player.txt', 'Film Night.vmix']) {
+    for (const f of ['folder-player.vfp', 'Film Night.vmix']) {
         fs.rmSync(path.join(DEMO, f), { force: true });
     }
     dialog.showOpenDialogSync = () => [DEMO];
@@ -48,7 +48,8 @@ export default async function run(d) {
     await d.shot('report');
     await d.record.stop();
 
-    // Prove the demo's actions took effect: the config should say `3 Image cam mic`
-    d.log('saved config:\n' + fs.readFileSync(path.join(DEMO, 'folder-player.txt'), 'utf8'));
+    // Prove the demo's actions took effect: the config should have an item for key 3 with
+    // types Image, cam and mic
+    d.log('saved config:\n' + fs.readFileSync(path.join(DEMO, 'folder-player.vfp'), 'utf8'));
     d.log('preset written: ' + fs.existsSync(path.join(DEMO, 'Film Night.vmix')));
 }

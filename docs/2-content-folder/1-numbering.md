@@ -60,5 +60,5 @@ plays 03_1, then 03_2, then 03_3
 
 ## Subfolders
 
-The app saves the options you set on the config page in a `folder-player.txt` file in the
-content folder. Subfolders that have their own `folder-player.txt` get their own presets.
+The app saves the options you set on the config page in a `folder-player.vfp` file in the
+content folder. Subfolders that have their own `folder-player.vfp` get their own presets.

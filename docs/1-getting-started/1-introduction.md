@@ -10,7 +10,7 @@ number them in the order they should play, and the app generates a vMix preset f
    (see [Numbering files](../2-content-folder/1-numbering.md)). Put a `base.vmix` with your
    cameras, mics and outputs in the folder or its parent (see [Base vMix preset](2-base-preset.md)).
 
-    ![The Film Night content folder in File Explorer: numbered images, videos, music and a photo folder, plus base.vmix, the generated Film Night.vmix, the folder-player.txt config and an unnumbered Notes.txt](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-explorer.png)
+    ![The Film Night content folder in File Explorer: numbered images, videos, music and a photo folder, plus base.vmix, the generated Film Night.vmix, the config file and an unnumbered Notes.txt](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-explorer.png)
 
 2. Open the folder in the app and click **Open Config**. The config page lists every
    playlist item with its type and options, with a report of any problems above the list.
@@ -24,7 +24,9 @@ number them in the order they should play, and the app generates a vMix preset f
 
 4. Click **Save** (it's enabled once you change something), go back and click
    **Create vMix Preset**. The app writes a `<folder name>.vmix` preset into the content
-   folder, built from your base preset, and shows a report of any errors or warnings.
+   folder, built from your base preset, and shows a report of any errors or warnings. If you
+   rename the folder, the old preset moves to the Recycle Bin the next time you create the
+   preset.
 
     ![The report after creating the preset: one folder, no issues](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-report.png)
 
