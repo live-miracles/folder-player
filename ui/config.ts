@@ -144,7 +144,7 @@ function renderListConfig(configMap: Map<string, ItemOptions>) {
             }
             // Indent an overlay under its main file; a camera image's overlay has no file above it
             const isIndented = file.id === overlay?.id && files.length > 1;
-            html += `<td class="break-all text-ink">${isIndented ? tab : ''}${escapeHtml(getFileName(file.path))}</td>`;
+            html += `<td class="break-words text-ink">${isIndented ? tab : ''}${escapeHtml(getFileName(file.path))}</td>`;
             html += `<td>${getFileTypeHtml(file.type, key)}</td>`;
             if (i === 0)
                 html += `<td rowspan="${files.length}"><div class="flex flex-wrap items-center gap-1.5">${optionsHtml}</div></td>`;
