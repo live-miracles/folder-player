@@ -208,14 +208,16 @@ async function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
                 }),
             );
 
+            // Like a vMix input tile: a title bar (number and name) coloured by the first file's
+            // type, the thumbnail, then the option buttons underneath.
             return `<section data-camera-on-top="${cameraOnTop}" class="panel flex flex-col overflow-hidden text-left">
-                <div class="flex items-center gap-2 border-b border-line px-3 py-2">
-                    <div class="ml-auto flex min-h-7 flex-nowrap items-center gap-1.5 overflow-x-auto">${optionsHtml}</div>
+                <div class="tile-bar ${TYPE_META[files[0]?.type]?.tag ?? ''}">
+                    <span class="tile-num" title="Input ${escapeHtml(key)}">${escapeHtml(key)}</span>
+                    <div class="min-w-0 flex-1 space-y-1">
+                        ${files.map((file) => getPreviewFileHeaderHtml(file, key)).join('')}
+                    </div>
                 </div>
-                <div class="space-y-1.5 px-3 py-2.5">
-                    ${files.map((file) => getPreviewFileHeaderHtml(file, key)).join('')}
-                </div>
-                <div class="mt-auto grid ${previewFiles.length > 1 ? 'grid-cols-2 gap-px' : 'grid-cols-1'} border-t border-line bg-line">
+                <div class="mt-auto grid ${previewFiles.length > 1 ? 'grid-cols-2 gap-px' : 'grid-cols-1'} bg-line">
                     ${previewFiles
                         .map((file) =>
                             getPreviewPaneHtml(
@@ -227,6 +229,7 @@ async function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
                         )
                         .join('')}
                 </div>
+                <div class="flex min-h-11 items-center justify-end gap-1.5 overflow-x-auto border-t border-line px-3 py-2">${optionsHtml}</div>
             </section>`;
         }),
     );
@@ -314,16 +317,16 @@ function getFileUrl(path: string) {
 function getPreviewFileHeaderHtml(file: ConfigFile, key: string) {
     const name = getFileName(file.path);
 
-    return `<div class="flex min-w-0 items-center gap-2 text-[13px]">
+    return `<div class="flex min-w-0 items-center gap-2 text-[13px] font-medium">
         ${getFileTypeIconHtml(file.type, key)}
-        <span class="truncate text-ink-muted" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+        <span class="truncate" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
     </div>`;
 }
 
 function getFileTypeIconHtml(type: string, key: string) {
     const meta = TYPE_META[type];
 
-    return `<span class="${key ? 'config-type' : ''} tag tag-icon ${meta?.tag ?? ''} shrink-0" data-key="${key}" data-type="${type}" title="${meta?.label ?? type}" aria-label="${meta?.label ?? type}">
+    return `<span class="${key ? 'config-type' : ''} tile-icon shrink-0" data-key="${key}" data-type="${type}" title="${meta?.label ?? type}" aria-label="${meta?.label ?? type}">
         <i data-lucide="${getPreviewIcon(type)}"></i>
     </span>`;
 }

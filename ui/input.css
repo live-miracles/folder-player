@@ -26,99 +26,107 @@
 }
 
 /*
- * Design system: Linear-inspired dark product UI.
- * Near-black canvas lit by a soft lavender glow and fine grain,
- * a charcoal surface ladder, hairline borders, a single lavender accent. Semantic colours only where they carry meaning
- * (on-air, errors, warnings, file-type tags).
+ * Design system: vMix look-alike, so people who work in vMix feel at home here.
+ * The values are sampled from vMix's own dark skin: a flat slate canvas (#1e2328), flat grey
+ * buttons with square corners, the deep blue of an input tile's title bar (#1a3c75), blue for
+ * selection, Program green and Preview orange. No glow, blur or texture; vMix is a flat
+ * control surface. Semantic colours only where they carry meaning (on-air, errors, warnings,
+ * file-type tags).
  */
 @theme {
     --font-sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
     --font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, ui-monospace, monospace;
 
-    --color-canvas: #08090a;
-    --color-surface-1: #0f1011;
-    --color-surface-2: #151618;
-    --color-surface-3: #1c1d20;
-    --color-surface-4: #25262a;
-    --color-line-faint: #1b1c1f;
-    --color-line: #23252a;
-    --color-line-strong: #34343a;
+    /* vMix corners are nearly square; this flattens every rounded-* utility at once. */
+    --radius-sm: 2px;
+    --radius-md: 3px;
+    --radius-lg: 4px;
+    --radius-xl: 5px;
+    --radius-2xl: 6px;
 
-    --color-ink: #f7f8f8;
-    --color-ink-muted: #d0d6e0;
-    --color-ink-subtle: #8a8f98;
-    --color-ink-faint: #62666d;
+    --color-canvas: #1a1e23;
+    --color-surface-1: #1e2328;
+    --color-surface-2: #262c33;
+    --color-surface-3: #2d353d;
+    --color-surface-4: #38424c;
+    --color-line-faint: #252b31;
+    --color-line: #333b44;
+    --color-line-strong: #4a5663;
 
-    --color-accent: #5e6ad2;
-    --color-accent-hover: #6e7ae6;
-    --color-accent-ink: #aab2ff;
+    /* Title bar of a vMix input tile; used for table headers. */
+    --color-tile: #1a3c75;
+    --color-tile-ink: #ffffff;
 
-    --color-success: #4cb782;
-    --color-warning: #f2c94c;
-    --color-danger: #eb5757;
-    --color-live: #e5484d;
+    --color-ink: #e8ecef;
+    --color-ink-muted: #c3cbd2;
+    --color-ink-subtle: #8f9ba6;
+    --color-ink-faint: #67737e;
 
-    --color-tag-audio: #8b95f5;
-    --color-tag-video: #4ea7fc;
-    --color-tag-image: #4cb782;
-    --color-tag-photos: #f2c94c;
-    --color-tag-ppt: #f2994a;
+    --color-accent: #1a6dc0;
+    --color-accent-hover: #2680da;
+    --color-accent-ink: #5aaaf2;
+
+    --color-success: #35b34a;
+    --color-warning: #ff9a1f;
+    --color-danger: #f0524f;
+    --color-live: #d92b2b;
+
+    --color-tag-audio: #a58bf2;
+    --color-tag-video: #4aa3f2;
+    --color-tag-image: #35b34a;
+    --color-tag-photos: #ff9a1f;
+    --color-tag-ppt: #ff7a45;
 }
 
 /*
  * Light theme: the same tokens, re-mapped. ui/theme.ts sets data-theme="light" or "dark" on
  * <html> from the user's saved choice, and dark (the tokens in @theme above) is the default.
  * Surfaces still step up in prominence 1 → 4, so components work unchanged; here that means
- * white panels on a pale grey canvas. Semantic colours are darkened to stay legible as text
+ * white panels on a cool grey canvas. Semantic colours are darkened to stay legible as text
  * on a light background.
  */
 :root[data-theme='light'] {
-    --color-canvas: #f4f5f8;
-    --color-surface-1: #ffffff;
-    --color-surface-2: #f7f8fa;
-    --color-surface-3: #eef0f4;
-    --color-surface-4: #e1e4ea;
-    --color-line-faint: #eceef2;
-    --color-line: #e0e3e9;
-    --color-line-strong: #c9cdd6;
+    --color-canvas: #e4e8ec;
+    --color-surface-1: #f6f8fa;
+    --color-surface-2: #eef1f4;
+    --color-surface-3: #e3e8ed;
+    --color-surface-4: #d3dae1;
+    --color-line-faint: #e0e5ea;
+    --color-line: #cfd6dd;
+    --color-line-strong: #aeb8c2;
 
-    --color-ink: #14161a;
-    --color-ink-muted: #3b414d;
-    --color-ink-subtle: #626875;
-    --color-ink-faint: #858b97;
+    --color-tile: #1f4a8f;
+    --color-tile-ink: #ffffff;
 
-    --color-accent: #5e6ad2;
-    --color-accent-hover: #4f5bc4;
-    --color-accent-ink: #4650b5;
+    --color-ink: #161b20;
+    --color-ink-muted: #38424c;
+    --color-ink-subtle: #5d6a76;
+    --color-ink-faint: #7f8b96;
 
-    --color-success: #1a8754;
-    --color-warning: #a16207;
-    --color-danger: #d92d2d;
-    --color-live: #e5484d;
+    --color-accent: #1a6dc0;
+    --color-accent-hover: #155ca5;
+    --color-accent-ink: #14589f;
 
-    --color-tag-audio: #5b66d6;
-    --color-tag-video: #1d7fd6;
-    --color-tag-image: #1a8754;
-    --color-tag-photos: #a16207;
-    --color-tag-ppt: #c4660f;
+    --color-success: #1d8a32;
+    --color-warning: #b35a00;
+    --color-danger: #cf2f2c;
+    --color-live: #d92b2b;
 
-    --body-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    --body-glow: rgb(94 106 210 / 0.16);
-    --panel-sheen: rgb(255 255 255 / 0.7);
-    --panel-edge: rgb(255 255 255 / 0.9);
-    --panel-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 8px 24px rgb(16 24 40 / 0.07);
-    --float-shadow: 0 12px 40px rgb(16 24 40 / 0.18);
-    --scrim: rgb(16 24 40 / 0.35);
+    --color-tag-audio: #6a4fd0;
+    --color-tag-video: #14589f;
+    --color-tag-image: #1d8a32;
+    --color-tag-photos: #b35a00;
+    --color-tag-ppt: #c4501f;
+
+    --panel-shadow: 0 1px 2px rgb(16 24 32 / 0.08);
+    --float-shadow: 0 8px 28px rgb(16 24 32 / 0.22);
+    --scrim: rgb(16 24 32 / 0.4);
 }
 
 @layer base {
     :root {
-        --body-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-        --body-glow: rgb(94 106 210 / 0.45);
-        --panel-sheen: rgb(255 255 255 / 0.03);
-        --panel-edge: rgb(255 255 255 / 0.05);
-        --panel-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
-        --float-shadow: 0 24px 64px rgb(0 0 0 / 0.6);
+        --panel-shadow: none;
+        --float-shadow: 0 12px 36px rgb(0 0 0 / 0.55);
         --scrim: rgb(0 0 0 / 0.6);
     }
 
@@ -129,37 +137,15 @@
         color-scheme: light;
     }
 
-    /* Glow from behind the header and fine grain, fixed so they stay put while pages
-       scroll. */
+    /* Flat canvas, like the vMix workspace. */
     body {
         background-color: var(--color-canvas);
-        background-image:
-            var(--body-grain),
-            radial-gradient(ellipse 75% 60% at 50% -8%, var(--body-glow), transparent 72%);
-        background-attachment: fixed;
         color: var(--color-ink);
         font-family: var(--font-sans);
         font-size: 14px;
         line-height: 1.5;
         letter-spacing: -0.005em;
         -webkit-font-smoothing: antialiased;
-    }
-
-    /* Seigaiha, the overlapping-wave pattern of Hokusai's sea (shared with live-gallery),
-       rising from the bottom of the window behind the pages. */
-    body::before {
-        content: '';
-        position: fixed;
-        inset: 0;
-        z-index: 0;
-        background-image: url('../images/seigaiha.svg');
-        background-size: 64px 32px;
-        mask-image: linear-gradient(to top, #000, rgb(0 0 0 / 0.35) 45%, transparent 85%);
-        pointer-events: none;
-    }
-
-    html[data-theme='light'] body::before {
-        background-image: url('../images/seigaiha-light.svg');
     }
 
     ::selection {
@@ -208,17 +194,12 @@
 
 @layer components {
     /* ---------- Surfaces ---------- */
-    /* Slightly see-through so the glow shows, lit from above by a faint top sheen. */
+    /* Flat, solid panel with a hairline border, like a vMix pane. */
     .panel {
-        background:
-            linear-gradient(180deg, var(--panel-sheen), transparent 120px),
-            color-mix(in oklab, var(--color-surface-1) 82%, transparent);
+        background: var(--color-surface-1);
         border: 1px solid var(--color-line);
-        border-radius: 12px;
-        box-shadow:
-            inset 0 1px 0 var(--panel-edge),
-            var(--panel-shadow);
-        backdrop-filter: blur(16px);
+        border-radius: 4px;
+        box-shadow: var(--panel-shadow);
     }
 
     /* Panels that float above the page: toasts and the zoom control */
@@ -238,11 +219,10 @@
         display: flex;
         align-items: center;
         gap: 12px;
-        height: 56px;
+        height: 52px;
         padding: 0 20px;
         border-bottom: 1px solid var(--color-line);
-        background: color-mix(in oklab, var(--color-canvas) 60%, transparent);
-        backdrop-filter: blur(16px) saturate(140%);
+        background: var(--color-surface-3);
     }
 
     /* ---------- Buttons ---------- */
@@ -253,9 +233,9 @@
         gap: 8px;
         height: 36px;
         padding: 0 14px;
-        border-radius: 8px;
-        border: 1px solid var(--color-line);
-        background: var(--color-surface-2);
+        border-radius: 3px;
+        border: 1px solid var(--color-line-strong);
+        background: var(--color-surface-3);
         color: var(--color-ink);
         font-size: 14px;
         font-weight: 500;
@@ -270,11 +250,11 @@
             opacity 120ms;
     }
     .btn:hover {
-        background: var(--color-surface-3);
-        border-color: var(--color-line-strong);
+        background: var(--color-surface-4);
+        border-color: var(--color-ink-faint);
     }
     .btn:active {
-        background: var(--color-surface-4);
+        background: var(--color-surface-2);
     }
     .btn:disabled {
         opacity: 0.5;
@@ -339,7 +319,7 @@
     .btn-sm {
         height: 28px;
         padding: 0 10px;
-        border-radius: 6px;
+        border-radius: 3px;
         font-size: 13px;
         gap: 6px;
     }
@@ -350,7 +330,7 @@
     .btn-lg {
         height: 56px;
         padding: 0 24px;
-        border-radius: 12px;
+        border-radius: 4px;
         font-size: 18px;
         font-weight: 600;
         letter-spacing: -0.01em;
@@ -372,9 +352,9 @@
         display: inline-flex;
         gap: 2px;
         padding: 2px;
-        border-radius: 8px;
-        background: var(--color-surface-1);
-        border: 1px solid var(--color-line);
+        border-radius: 3px;
+        background: var(--color-canvas);
+        border: 1px solid var(--color-line-strong);
     }
     .seg > button {
         display: inline-flex;
@@ -383,7 +363,7 @@
         gap: 6px;
         height: 28px;
         padding: 0 12px;
-        border-radius: 6px;
+        border-radius: 2px;
         font-size: 13px;
         font-weight: 500;
         color: var(--color-ink-subtle);
@@ -395,10 +375,10 @@
     .seg > button:hover {
         color: var(--color-ink);
     }
+    /* Selected = vMix blue, the colour of a selected input or tab. */
     .seg > button.is-active {
-        background: var(--color-surface-4);
-        color: var(--color-ink);
-        box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+        background: var(--color-accent);
+        color: #fff;
     }
     .seg > button svg {
         width: 15px;
@@ -425,8 +405,8 @@
         width: 100%;
         height: 36px;
         padding: 0 12px;
-        border-radius: 8px;
-        border: 1px solid var(--color-line);
+        border-radius: 3px;
+        border: 1px solid var(--color-line-strong);
         background: var(--color-canvas);
         color: var(--color-ink);
         font-size: 14px;
@@ -462,7 +442,7 @@
     .input-sm {
         height: 28px;
         padding: 0 8px;
-        border-radius: 6px;
+        border-radius: 3px;
         font-size: 13px;
     }
 
@@ -474,8 +454,8 @@
         gap: 2px;
         height: 28px;
         padding: 0 8px;
-        border-radius: 6px;
-        border: 1px solid var(--color-line);
+        border-radius: 3px;
+        border: 1px solid var(--color-line-strong);
         background: var(--color-canvas);
         font-size: 13px;
         cursor: text;
@@ -529,9 +509,9 @@
         place-items: center;
         width: 28px;
         height: 28px;
-        border-radius: 6px;
-        border: 1px solid var(--color-line);
-        background: var(--color-surface-2);
+        border-radius: 3px;
+        border: 1px solid var(--color-line-strong);
+        background: var(--color-surface-3);
         color: var(--color-ink-faint);
         transition:
             background-color 120ms,
@@ -563,7 +543,7 @@
         gap: 6px;
         height: 22px;
         padding: 0 8px;
-        border-radius: 6px;
+        border-radius: 3px;
         border: 1px solid var(--color-line);
         background: var(--color-surface-3);
         color: var(--color-ink-muted);
@@ -595,7 +575,7 @@
         gap: 6px;
         height: 22px;
         padding: 0 8px;
-        border-radius: 6px;
+        border-radius: 3px;
         font-size: 12px;
         font-weight: 500;
         white-space: nowrap;
@@ -610,18 +590,48 @@
         border-radius: 999px;
         background: var(--tag);
     }
-    .tag-icon {
-        width: 24px;
-        height: 24px;
-        padding: 0;
+    /*
+     * Title bar of a preview card, like the bar over a vMix input tile. The tag-* class
+     * sets --tag; the bar is that colour pulled towards black so white text stays readable.
+     */
+    .tile-bar {
+        --tag: var(--color-tile);
+        display: flex;
+        flex: 1 0 auto; /* takes up the spare height so thumbnails line up across a grid row */
+        align-items: stretch;
+        color: #fff;
+        background: color-mix(in oklab, var(--tag) 62%, #0b0f13);
+        border-bottom: 1px solid color-mix(in oklab, var(--tag) 40%, black);
     }
-    .tag-icon::before {
-        display: none;
+    .tile-bar > div {
+        align-self: center;
+        padding: 6px 10px;
     }
-    .tag-icon svg {
-        width: 14px;
-        height: 14px;
+    .tile-num {
+        display: grid;
+        flex-shrink: 0;
+        min-width: 32px;
+        place-items: center;
+        padding: 0 6px;
+        background: rgb(0 0 0 / 0.28);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
     }
+    .tile-icon {
+        display: inline-grid;
+        flex-shrink: 0;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        color: rgb(255 255 255 / 0.8);
+    }
+    .tile-icon svg {
+        width: 15px;
+        height: 15px;
+    }
+
     /* Tag with a type icon in place of the dot */
     .tag-labeled-icon::before {
         display: none;
@@ -661,9 +671,9 @@
         padding: 10px 14px;
         text-align: left;
         font-size: 12px;
-        font-weight: 500;
-        color: var(--color-ink-subtle);
-        background: var(--color-surface-1);
+        font-weight: 600;
+        color: var(--color-tile-ink);
+        background: var(--color-tile);
         border-bottom: 1px solid var(--color-line);
     }
     .data-table td {
@@ -722,7 +732,7 @@
         max-height: calc(100vh - 64px);
         margin: auto;
         padding: 0;
-        border-radius: 14px;
+        border-radius: 5px;
         border: 1px solid var(--color-line-strong);
         background: var(--color-surface-1);
         color: var(--color-ink);
@@ -730,7 +740,6 @@
     }
     .modal::backdrop {
         background: var(--scrim);
-        backdrop-filter: blur(4px);
     }
 
     .notice {
@@ -738,7 +747,7 @@
         align-items: flex-start;
         gap: 10px;
         padding: 12px 16px;
-        border-radius: 10px;
+        border-radius: 4px;
         border: 1px solid var(--color-line-strong);
         background: var(--color-surface-3);
         color: var(--color-ink);
@@ -769,7 +778,7 @@
         width: max-content;
         max-width: 240px;
         padding: 6px 10px;
-        border-radius: 6px;
+        border-radius: 3px;
         border: 1px solid var(--color-line-strong);
         background: var(--color-surface-4);
         color: var(--color-ink);
@@ -794,7 +803,7 @@
 /* Camera placeholder: dark frame with a faint, staggered camera-icon pattern */
 .config-camera-preview-bg,
 .config-camera-preview-overlay::after {
-    background-color: #1c1c1f;
+    background-color: #1e2328;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72' fill='none' stroke='rgba(255,255,255,0.12)' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(6 6)'%3E%3Cpath d='m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5'/%3E%3Crect x='2' y='6' width='14' height='12' rx='2'/%3E%3C/g%3E%3Cg transform='translate(42 42)'%3E%3Cpath d='m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5'/%3E%3Crect x='2' y='6' width='14' height='12' rx='2'/%3E%3C/g%3E%3C/svg%3E");
     background-position: center;
     background-repeat: repeat;
