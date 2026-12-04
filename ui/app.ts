@@ -8,6 +8,15 @@ import {
     getReportSummaryHtml,
 } from './utils.js';
 import type { Alert } from './types.js';
+import {
+    addRecentFolder as addRecent,
+    folderKey,
+    groupRecentFolders,
+    parseRecentFolders,
+    removeRecentFolder as removeRecent,
+    setRecentBase,
+    type RecentFolder,
+} from './recent-folders.js';
 
 const RECENT_FOLDERS_LIMIT = 50;
 
@@ -93,18 +102,36 @@ const STORAGE_KEYS = {
     RECENT_FOLDERS: 'recentFolders',
 };
 
-function getRecentFolders(): string[] {
-    const data = localStorage.getItem(STORAGE_KEYS.RECENT_FOLDERS);
-    return data ? JSON.parse(data) : [];
+function getRecentFolders(): RecentFolder[] {
+    return parseRecentFolders(localStorage.getItem(STORAGE_KEYS.RECENT_FOLDERS));
 }
 
-function addRecentFolder(folder: string) {
-    const folders = getRecentFolders();
-
-    const updated = [folder, ...folders.filter((f) => f !== folder)].slice(0, RECENT_FOLDERS_LIMIT);
-
-    localStorage.setItem(STORAGE_KEYS.RECENT_FOLDERS, JSON.stringify(updated));
+function saveRecentFolders(folders: RecentFolder[]) {
+    localStorage.setItem(STORAGE_KEYS.RECENT_FOLDERS, JSON.stringify(folders));
     renderRecentFolders();
+}
+
+// base is the folder's base preset when the caller already knows it; otherwise it is looked up
+function addRecentFolder(folder: string, base?: string | null) {
+    saveRecentFolders(addRecent(getRecentFolders(), folder, base, RECENT_FOLDERS_LIMIT));
+    if (base === undefined) void lookUpRecentBase(folder);
+}
+
+// Remembers where the folder's base preset is, so folders sharing one are listed together
+async function lookUpRecentBase(folder: string) {
+    try {
+        const state = await window.api.getFolderState(folder);
+        saveRecentFolders(setRecentBase(getRecentFolders(), folder, state.baseFile));
+    } catch {
+        // The folder is gone or unreadable; try again the next time it is added or the app starts
+    }
+}
+
+// Folders saved by an older version, or whose lookup failed, have no base yet
+function lookUpMissingRecentBases() {
+    for (const { folder, base } of getRecentFolders()) {
+        if (base === undefined) void lookUpRecentBase(folder);
+    }
 }
 
 function setPlayFolder(folder: string) {
@@ -145,8 +172,11 @@ function init() {
     collapseInputsInput.value = localStorage.getItem(STORAGE_KEYS.COLLAPSE_INPUTS) ?? '0';
     customParentFolderInput.value = localStorage.getItem(STORAGE_KEYS.CUSTOM_PARENT_FOLDER) ?? '';
 
-    setPlayFolder(localStorage.getItem(STORAGE_KEYS.PLAY_FOLDER) ?? getRecentFolders()[0] ?? '');
+    setPlayFolder(
+        localStorage.getItem(STORAGE_KEYS.PLAY_FOLDER) ?? getRecentFolders()[0]?.folder ?? '',
+    );
     renderRecentFolders();
+    lookUpMissingRecentBases();
 
     // The app was started by opening a folder-player.vfp file
     window.api.getLaunchFolder().then((folder) => {
@@ -233,42 +263,58 @@ function renderRecentFolders() {
         return;
     }
 
-    folders.forEach((folder) => {
-        const isCurrent = folder === current;
-        const li = document.createElement('li');
-        li.className = `group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 transition-colors hover:bg-surface-3 ${isCurrent ? 'bg-surface-2' : ''}`;
-        li.title = folder;
-        li.innerHTML = `
-            <i data-lucide="${isCurrent ? 'folder-open' : 'folder'}" class="h-4 w-4 shrink-0 ${isCurrent ? 'text-accent-ink' : 'text-ink-faint'}"></i>
-            <span class="min-w-0 flex-1 truncate text-[13px] ${isCurrent ? 'text-ink' : 'text-ink-muted'}"></span>`;
-        li.querySelector('span')!.textContent = folder;
+    // Folders sharing a base preset are listed together under where that base is
+    const groups = groupRecentFolders(folders);
+    const hasBases = groups.some((group) => group.base);
+    groups.forEach((group) => {
+        if (hasBases) {
+            const header = document.createElement('li');
+            header.className = 'mt-2 flex items-center gap-2 px-3 pt-1 pb-0.5 first:mt-0';
+            header.title = group.base ?? 'No base preset found';
+            header.innerHTML = `
+                <i data-lucide="file-cog" class="h-3.5 w-3.5 shrink-0 text-ink-faint"></i>
+                <span class="min-w-0 flex-1 truncate text-xs font-medium text-ink-subtle"></span>`;
+            header.querySelector('span')!.textContent =
+                group.location ?? group.base ?? 'No base preset';
+            list.appendChild(header);
+        }
 
-        // Click to reuse folder
-        li.addEventListener('click', () => setPlayFolder(folder));
+        group.folders.forEach(({ folder, label, depth }) => {
+            const isCurrent = folderKey(folder) === folderKey(current);
+            const li = document.createElement('li');
+            li.className = `group flex cursor-pointer items-center gap-3 rounded-lg py-1.5 pr-3 transition-colors hover:bg-surface-3 ${isCurrent ? 'bg-surface-2' : ''}`;
+            li.title = folder;
+            // Folders inside another folder of the list are indented below it
+            li.style.paddingLeft = `${(hasBases ? 36 : 12) + depth * 20}px`;
+            li.innerHTML = `
+                <i data-lucide="${isCurrent ? 'folder-open' : 'folder'}" class="h-4 w-4 shrink-0 ${isCurrent ? 'text-accent-ink' : 'text-ink-faint'}"></i>
+                <span class="min-w-0 flex-1 truncate text-[13px] ${isCurrent ? 'text-ink' : 'text-ink-muted'}"></span>`;
+            li.querySelector('span')!.textContent = label;
 
-        const deleteBtn = document.createElement('button');
-        deleteBtn.className =
-            'btn btn-sm btn-ghost btn-icon opacity-0 group-hover:opacity-100 hover:text-danger';
-        deleteBtn.title = 'Remove from recent';
-        deleteBtn.setAttribute('aria-label', 'Remove from recent');
-        deleteBtn.innerHTML = '<i data-lucide="x"></i>';
-        deleteBtn.addEventListener('click', (event) => {
-            event.stopPropagation(); // Prevent triggering the folder click event
-            removeRecentFolder(folder);
+            // Click to reuse folder
+            li.addEventListener('click', () => setPlayFolder(folder));
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className =
+                'btn btn-sm btn-ghost btn-icon opacity-0 group-hover:opacity-100 hover:text-danger';
+            deleteBtn.title = 'Remove from recent';
+            deleteBtn.setAttribute('aria-label', 'Remove from recent');
+            deleteBtn.innerHTML = '<i data-lucide="x"></i>';
+            deleteBtn.addEventListener('click', (event) => {
+                event.stopPropagation(); // Prevent triggering the folder click event
+                removeRecentFolder(folder);
+            });
+            li.appendChild(deleteBtn);
+
+            list.appendChild(li);
         });
-        li.appendChild(deleteBtn);
-
-        list.appendChild(li);
     });
 
     (window as any).lucide?.createIcons();
 }
 
 function removeRecentFolder(folderPath: string) {
-    const folders = getRecentFolders();
-    const updatedFolders = folders.filter((folder) => folder !== folderPath);
-    localStorage.setItem(STORAGE_KEYS.RECENT_FOLDERS, JSON.stringify(updatedFolders));
-    renderRecentFolders(); // Re-render the list after deletion
+    saveRecentFolders(removeRecent(getRecentFolders(), folderPath));
 }
 
 editConfigBtn.addEventListener('click', () => {
@@ -295,7 +341,7 @@ async function openConfigForFolder(folderPath: string) {
         configFolderStack = [folderPath];
         updateConfigBackButton();
         renderConfigPage(state);
-        addRecentFolder(folderPath);
+        addRecentFolder(folderPath, state.baseFile);
         goToConfigPage();
     } catch (err) {
         const message =
