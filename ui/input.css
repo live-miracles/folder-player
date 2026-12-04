@@ -66,6 +66,10 @@
     --color-accent-hover: #2680da;
     --color-accent-ink: #5aaaf2;
 
+    /* A switched-on button, like the green buttons in vMix (Audio, loop, bus numbers). */
+    --color-program: #0b7a22;
+    --color-program-hover: #0f9a2b;
+
     --color-success: #35b34a;
     --color-warning: #ff9a1f;
     --color-danger: #f0524f;
@@ -75,7 +79,7 @@
     --color-tag-video: #4aa3f2;
     --color-tag-image: #35b34a;
     --color-tag-photos: #ff9a1f;
-    --color-tag-ppt: #ff7a45;
+    --color-tag-ppt: #2bb5a8;
 }
 
 /*
@@ -107,6 +111,9 @@
     --color-accent-hover: #155ca5;
     --color-accent-ink: #14589f;
 
+    --color-program: #0b7a22;
+    --color-program-hover: #0a6a1e;
+
     --color-success: #1d8a32;
     --color-warning: #b35a00;
     --color-danger: #cf2f2c;
@@ -116,7 +123,7 @@
     --color-tag-video: #14589f;
     --color-tag-image: #1d8a32;
     --color-tag-photos: #b35a00;
-    --color-tag-ppt: #c4501f;
+    --color-tag-ppt: #0f8a80;
 
     --panel-shadow: 0 1px 2px rgb(16 24 32 / 0.08);
     --float-shadow: 0 8px 28px rgb(16 24 32 / 0.22);
@@ -512,7 +519,7 @@
         border-radius: 3px;
         border: 1px solid var(--color-line-strong);
         background: var(--color-surface-3);
-        color: var(--color-ink-faint);
+        color: var(--color-ink-subtle);
         transition:
             background-color 120ms,
             border-color 120ms,
@@ -523,16 +530,19 @@
         height: 15px;
     }
     .opt-toggle:hover span {
-        border-color: var(--color-line-strong);
-        color: var(--color-ink-subtle);
+        border-color: var(--color-ink-faint);
+        color: var(--color-ink);
     }
     .opt-toggle input:checked + span {
-        background: var(--color-accent);
-        border-color: transparent;
+        background: var(--color-program);
+        border-color: color-mix(in oklab, var(--color-program) 60%, black);
         color: #fff;
     }
+    .opt-toggle:hover input:checked + span {
+        background: var(--color-program-hover);
+    }
     .opt-toggle input:focus-visible + span {
-        outline: 2px solid color-mix(in oklab, var(--color-accent) 70%, transparent);
+        outline: 2px solid color-mix(in oklab, var(--color-program) 70%, white);
         outline-offset: 2px;
     }
 
@@ -765,7 +775,7 @@
     /* Hover tooltip: <span class="tip" data-tip="...">Label</span> */
     .tip {
         position: relative;
-        cursor: help;
+        cursor: default;
         text-decoration: underline dotted var(--color-ink-faint);
         text-underline-offset: 3px;
     }
@@ -773,14 +783,15 @@
         content: attr(data-tip);
         position: absolute;
         left: 0;
-        bottom: calc(100% + 8px);
+        bottom: calc(100% + 10px);
         z-index: 50;
         width: max-content;
         max-width: 240px;
-        padding: 6px 10px;
+        padding: 7px 10px;
         border-radius: 3px;
-        border: 1px solid var(--color-line-strong);
+        border: 1px solid var(--color-ink-faint);
         background: var(--color-surface-4);
+        box-shadow: var(--float-shadow);
         color: var(--color-ink);
         font-size: 12px;
         font-weight: 400;
@@ -794,9 +805,36 @@
             opacity 120ms,
             transform 120ms;
     }
-    .tip:hover::after {
+    /* Small pointer from the bubble to its label */
+    .tip::before {
+        content: '';
+        position: absolute;
+        left: 12px;
+        bottom: calc(100% + 5px);
+        z-index: 51;
+        width: 8px;
+        height: 8px;
+        border-right: 1px solid var(--color-ink-faint);
+        border-bottom: 1px solid var(--color-ink-faint);
+        background: var(--color-surface-4);
+        opacity: 0;
+        transform: translateY(2px) rotate(45deg);
+        pointer-events: none;
+        transition:
+            opacity 120ms,
+            transform 120ms;
+    }
+    /* A short delay so the bubble does not flash while the mouse passes over a label */
+    .tip:hover::after,
+    .tip:hover::before {
         opacity: 1;
+        transition-delay: 300ms;
+    }
+    .tip:hover::after {
         transform: translateY(0);
+    }
+    .tip:hover::before {
+        transform: translateY(0) rotate(45deg);
     }
 }
 
