@@ -23,7 +23,7 @@ export type ItemOptions = {
     seconds: number;
 };
 
-export type ConfigSubfolder = { path: string; relative: string; errors: number; warnings: number };
+export type SubfolderEntry = { name: string; path: string; isPlaylist: boolean };
 
 // What get-folder-state returns: getFolderView in backend/config-api.ts
 export type FolderView = {
@@ -33,11 +33,16 @@ export type FolderView = {
     config: [string, ItemOptions][]; // every key, defaults filled in by the backend
     alerts: Alert[];
     hasConfig: boolean;
-    isContainer: boolean;
-    subfolders: ConfigSubfolder[];
+    isContainer: boolean; // no config file and no numbered media: nothing of its own to edit
 };
 
-export type PresetReport = { folder: string; baseFile: string | null; alerts: Alert[] };
+// playlist is false for a note about the selected folder, which is not a playlist
+export type PresetReport = {
+    folder: string;
+    baseFile: string | null;
+    alerts: Alert[];
+    playlist: boolean;
+};
 
 // Mirrors preload/preload.ts. The preload, backend and ui are compiled separately, so this is
 // kept in step by hand; keep the channel list there and here the same.
@@ -58,6 +63,8 @@ export interface FolderPlayerApi {
     onOpenFolder(cb: (folder: string) => void): void;
     getFolderPreviewImages(folderPath: string): Promise<{ paths: string[]; total: number }>;
     getFolderState(folderPath: string): Promise<FolderView>;
+    listSubfolders(folderPath: string): Promise<SubfolderEntry[]>;
+    folderExists(folderPath: string): Promise<boolean>;
     saveFolderConfig(data: { folderPath: string; config: [string, ItemOptions][] }): Promise<void>;
     zoomIn(): void;
     zoomOut(): void;

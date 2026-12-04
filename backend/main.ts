@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 
 import { createPresetFileRecursively } from './preset-generator.js';
 import { getFolderPreviewImages } from './file-manager.js';
-import { getFolderView } from './config-api.js';
+import { folderExists, getFolderView, listSubfolders } from './config-api.js';
 import { writeConfig, type ItemOptions } from './config-file.js';
 import {
     findSavedDisplay,
@@ -114,6 +114,9 @@ function createWindow(): void {
         title: `vMix Folder Player ${app.getVersion()}`,
         width: 1200,
         height: 800,
+        // Room for the sidebar next to the editor's buttons
+        minWidth: 800,
+        minHeight: 500,
         ...restored.bounds,
         show: false,
         icon: path.join(__dirname, '../ui/icon-256.ico'),
@@ -206,6 +209,8 @@ ipcMain.handle('get-folder-preview-images', async (_, folderPath) =>
     getFolderPreviewImages(folderPath),
 );
 ipcMain.handle('get-folder-state', async (_, folderPath) => getFolderView(folderPath));
+ipcMain.handle('list-subfolders', (_, folderPath: string) => listSubfolders(folderPath));
+ipcMain.handle('folder-exists', (_, folderPath: string) => folderExists(folderPath));
 ipcMain.handle(
     'save-folder-config',
     async (_, { folderPath, config }: { folderPath: string; config: [string, ItemOptions][] }) =>

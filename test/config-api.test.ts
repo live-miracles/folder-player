@@ -4,7 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { getConfigSubfolders, getFolderState, getFolderView } from '../backend/config-api.js';
+import {
+    getFolderState,
+    getFolderView,
+    getNestedPlaylistAlerts,
+    listSubfolders,
+} from '../backend/config-api.js';
 import { writeConfigFile } from './write-config.js';
 
 test('getFolderState includes issue file names in file-specific alerts', () => {
@@ -225,32 +230,6 @@ test('getFolderState does not warn when only base and generated presets exist', 
     }
 });
 
-test('getConfigSubfolders lists nested folders that have a config file', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-subs-'));
-
-    try {
-        fs.mkdirSync(path.join(root, 'Day 2'));
-        fs.mkdirSync(path.join(root, 'Day 10'));
-        fs.mkdirSync(path.join(root, 'Day 2', 'Evening'));
-        fs.mkdirSync(path.join(root, 'No config'));
-        writeConfigFile(path.join(root, 'Day 2'));
-        writeConfigFile(path.join(root, 'Day 10'));
-        writeConfigFile(path.join(root, 'Day 2', 'Evening'));
-
-        const subfolders = getConfigSubfolders(root);
-
-        assert.deepEqual(
-            subfolders.map((sub) => sub.relative),
-            ['Day 2', path.join('Day 2', 'Evening'), 'Day 10'],
-        );
-        assert.equal(subfolders[0].path, path.join(root, 'Day 2'));
-        // No base preset anywhere, so each playlist reports an error
-        assert.ok(subfolders.every((sub) => sub.errors > 0));
-    } finally {
-        fs.rmSync(root, { recursive: true, force: true });
-    }
-});
-
 test('getFolderState warns about out-of-range values in the config file', () => {
     const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-config-range-'));
 
@@ -272,26 +251,6 @@ test('getFolderState warns about out-of-range values in the config file', () => 
         assert.match(state.alerts[0].msg, /Volume 2000 is out of range/);
     } finally {
         fs.rmSync(folderPath, { recursive: true, force: true });
-    }
-});
-
-test('getFolderView treats a folder that only groups configured subfolders as a container', () => {
-    const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-view-container-'));
-
-    try {
-        fs.mkdirSync(path.join(rootPath, 'Day 1'));
-        writeConfigFile(path.join(rootPath, 'Day 1'));
-
-        const view = getFolderView(rootPath);
-
-        assert.equal(view.isContainer, true);
-        assert.deepEqual(view.alerts, []);
-        assert.deepEqual(
-            view.subfolders.map((sub) => sub.relative),
-            ['Day 1'],
-        );
-    } finally {
-        fs.rmSync(rootPath, { recursive: true, force: true });
     }
 });
 
@@ -321,25 +280,6 @@ test('getFolderView warns last about a missing config file and sends playlist it
         );
     } finally {
         fs.rmSync(folderPath, { recursive: true, force: true });
-    }
-});
-
-test('getConfigSubfolders finds folders with a .vfp or a legacy .txt config file', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-subs-both-'));
-
-    try {
-        fs.mkdirSync(path.join(root, 'New'));
-        fs.mkdirSync(path.join(root, 'Old'));
-        fs.mkdirSync(path.join(root, 'None'));
-        writeConfigFile(path.join(root, 'New'));
-        fs.writeFileSync(path.join(root, 'Old', 'folder-player.txt'), '1 cam');
-
-        assert.deepEqual(
-            getConfigSubfolders(root).map((sub) => sub.relative),
-            ['New', 'Old'],
-        );
-    } finally {
-        fs.rmSync(root, { recursive: true, force: true });
     }
 });
 
@@ -386,6 +326,138 @@ test('getFolderState words the alert for the preset left from the folders old na
             old!.msg,
             "'Old name.vmix' is the preset from the folder's old name; it moves to the Recycle Bin the next time you create the preset.",
         );
+    } finally {
+        fs.rmSync(folderPath, { recursive: true, force: true });
+    }
+});
+
+test('listSubfolders lists one level in natural order and marks folders with a config file', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-list-'));
+
+    try {
+        for (const name of ['Day 10', 'Day 2', 'Day 1', 'Old', 'Plain']) {
+            fs.mkdirSync(path.join(root, name));
+        }
+        fs.mkdirSync(path.join(root, 'Day 2', 'Deeper'));
+        writeConfigFile(path.join(root, 'Day 1'));
+        writeConfigFile(path.join(root, 'Day 2'));
+        fs.writeFileSync(path.join(root, 'Old', 'folder-player.txt'), '1 cam');
+        fs.writeFileSync(path.join(root, '01 Video.mp4'), '');
+
+        const entries = await listSubfolders(root);
+
+        assert.deepEqual(
+            entries.map(({ name, isPlaylist }) => [name, isPlaylist]),
+            [
+                ['Day 1', true],
+                ['Day 2', true],
+                ['Day 10', false],
+                ['Old', true],
+                ['Plain', false],
+            ],
+        );
+        assert.equal(entries[0].path, path.join(root, 'Day 1'));
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('listSubfolders hides dot folders and system folders', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-list-hidden-'));
+
+    try {
+        for (const name of ['.git', '$RECYCLE.BIN', 'System Volume Information', 'Event']) {
+            fs.mkdirSync(path.join(root, name));
+        }
+
+        assert.deepEqual(
+            (await listSubfolders(root)).map(({ name }) => name),
+            ['Event'],
+        );
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('listSubfolders rejects a folder that does not exist', async () => {
+    const missing = path.join(os.tmpdir(), 'folder-player-list-missing-' + Date.now());
+
+    await assert.rejects(() => listSubfolders(missing), /not found or cannot be opened/);
+});
+
+test('getFolderView treats a folder with no config file and no numbered media as a container', () => {
+    const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-view-container-'));
+
+    try {
+        fs.mkdirSync(path.join(rootPath, 'Day 1'));
+        writeConfigFile(path.join(rootPath, 'Day 1'));
+
+        const view = getFolderView(rootPath);
+
+        assert.equal(view.isContainer, true);
+        assert.equal(view.hasConfig, false);
+        assert.deepEqual(view.alerts, []);
+    } finally {
+        fs.rmSync(rootPath, { recursive: true, force: true });
+    }
+});
+
+test('getFolderView does not treat a folder with numbered media as a container', () => {
+    const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-view-stray-'));
+
+    try {
+        fs.mkdirSync(path.join(rootPath, 'Day 1'));
+        writeConfigFile(path.join(rootPath, 'Day 1'));
+        fs.writeFileSync(path.join(rootPath, '30 years intro.mp4'), '');
+
+        const view = getFolderView(rootPath);
+
+        assert.equal(view.isContainer, false);
+        assert.equal(view.hasConfig, false);
+        assert.equal(view.alerts.at(-1)!.msg, 'No config file in the folder.');
+    } finally {
+        fs.rmSync(rootPath, { recursive: true, force: true });
+    }
+});
+
+test('getFolderState warns about a config file in a folder inside a playlist', () => {
+    const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-nested-'));
+
+    try {
+        writeConfigFile(folderPath);
+        fs.mkdirSync(path.join(folderPath, '02 Photos'));
+        fs.mkdirSync(path.join(folderPath, 'Inner 2'));
+        fs.mkdirSync(path.join(folderPath, 'Inner 10'));
+        writeConfigFile(path.join(folderPath, 'Inner 2'));
+        writeConfigFile(path.join(folderPath, 'Inner 10'));
+
+        const nested = getFolderState(folderPath).alerts.filter((alert) =>
+            alert.msg.includes('Folders inside a playlist are not playlists'),
+        );
+
+        assert.equal(nested.length, 1);
+        assert.equal(nested[0].type, 'warning');
+        assert.deepEqual(nested[0].files, ['Inner 2', 'Inner 10']);
+    } finally {
+        fs.rmSync(folderPath, { recursive: true, force: true });
+    }
+});
+
+test('getFolderState does not look for nested playlists in a folder with no config file', () => {
+    const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-nested-none-'));
+
+    try {
+        fs.mkdirSync(path.join(folderPath, 'Day 1'));
+        writeConfigFile(path.join(folderPath, 'Day 1'));
+        fs.writeFileSync(path.join(folderPath, '01 Video.mp4'), '');
+
+        assert.equal(
+            getFolderState(folderPath).alerts.some((alert) =>
+                alert.msg.includes('Folders inside a playlist'),
+            ),
+            false,
+        );
+        assert.deepEqual(getNestedPlaylistAlerts(path.join(folderPath, 'missing')), []);
     } finally {
         fs.rmSync(folderPath, { recursive: true, force: true });
     }

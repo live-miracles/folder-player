@@ -8,6 +8,7 @@ import {
     parseRecentFolders,
     removeRecentFolder,
     setRecentBase,
+    setRecentLast,
 } from '../ui/recent-folders.js';
 
 test('normalizeFolderPath drops trailing separators but keeps a drive root', () => {
@@ -61,104 +62,85 @@ test('setRecentBase and removeRecentFolder match folders with or without a trail
     ]);
 });
 
-test('groupRecentFolders groups by base and puts folders in natural order', () => {
+test('groupRecentFolders groups by base in the order folders were used', () => {
     const eventBase = 'E:\\Event\\base.vmix';
     const otherBase = 'D:\\Other\\base.vmix';
     const recent = [
-        { folder: 'E:\\Event\\Day 10', base: eventBase },
+        { folder: 'E:\\Event\\v2', base: eventBase },
         { folder: 'D:\\Other\\Intro', base: otherBase },
-        { folder: 'E:\\Event\\Day 2', base: eventBase },
+        { folder: 'E:\\Event\\v1', base: eventBase },
         { folder: 'C:\\Loose', base: null },
-        { folder: 'E:\\Event\\Day 1', base: eventBase.toUpperCase() },
+        { folder: 'E:\\Event\\v3', base: eventBase.toUpperCase() },
         { folder: 'F:\\Unknown' },
     ];
 
     const groups = groupRecentFolders(recent);
 
     assert.deepEqual(
-        groups.map((g) => [g.base, g.location, g.folders.map((f) => f.label)]),
+        groups.map((g) => [g.base, g.location, g.folders.map((f) => f.name)]),
         [
-            [eventBase, 'E:\\Event', ['Day 1', 'Day 2', 'Day 10']],
+            [eventBase, 'E:\\Event', ['v2', 'v1', 'v3']],
             [otherBase, 'D:\\Other', ['Intro']],
-            [null, null, ['C:\\Loose', 'F:\\Unknown']],
+            [null, null, ['Loose', 'Unknown']],
         ],
     );
 });
 
-test('groupRecentFolders shows the whole path for a folder outside its base location', () => {
+test('groupRecentFolders gives each folder its short location', () => {
     const [group] = groupRecentFolders([
-        { folder: 'E:\\Event', base: 'E:\\Event\\base.vmix' },
-        { folder: 'E:\\Eventual\\Day 1', base: 'E:\\Event\\base.vmix' },
-    ]);
-
-    assert.deepEqual(
-        group?.folders.map((f) => f.label),
-        ['Event', 'E:\\Eventual\\Day 1'],
-    );
-});
-
-test('groupRecentFolders indents folders that are inside another folder of the group', () => {
-    const base = 'E:\\Event\\base.vmix';
-    const [group] = groupRecentFolders([
-        { folder: 'E:\\Event\\Day 10', base },
-        { folder: 'E:\\Event 2', base },
-        { folder: 'E:\\Event\\Day 2\\Intro', base },
-        { folder: 'E:\\Event', base },
-        { folder: 'E:\\Event\\Day 2', base },
-        { folder: 'E:\\Event\\Day 1', base },
-    ]);
-
-    assert.deepEqual(
-        group?.folders.map((f) => [f.label, f.depth]),
-        [
-            ['Event', 0],
-            ['Day 1', 1],
-            ['Day 2', 1],
-            ['Intro', 2],
-            ['Day 10', 1],
-            ['E:\\Event 2', 0],
-        ],
-    );
-});
-
-test('groupRecentFolders keeps unrelated folders in the order they were used', () => {
-    const [group] = groupRecentFolders([
-        { folder: 'C:' + String.fromCharCode(92) + 'Show 10', base: null },
-        { folder: 'C:' + String.fromCharCode(92) + 'Show 2', base: null },
-        { folder: 'C:' + String.fromCharCode(92) + 'Show 1', base: null },
-    ]);
-
-    assert.deepEqual(
-        group?.folders.map((f) => f.label),
-        [
-            'C:' + String.fromCharCode(92) + 'Show 10',
-            'C:' + String.fromCharCode(92) + 'Show 2',
-            'C:' + String.fromCharCode(92) + 'Show 1',
-        ],
-    );
-});
-
-test('groupRecentFolders orders a folder by its most recent child', () => {
-    const [group] = groupRecentFolders([
-        { folder: 'D:' + String.fromCharCode(92) + 'B', base: null },
         {
-            folder: 'D:' + String.fromCharCode(92) + 'A' + String.fromCharCode(92) + 'Day 2',
-            base: null,
-        },
-        { folder: 'D:' + String.fromCharCode(92) + 'A', base: null },
-        {
-            folder: 'D:' + String.fromCharCode(92) + 'A' + String.fromCharCode(92) + 'Day 1',
-            base: null,
+            folder: '\\\\192.168.99.125\\Share\\IPA\\July 17-21\\Step 7\\IE Step 7 English v002',
+            base: '\\\\192.168.99.125\\Share\\IPA\\July 17-21\\Step 7\\base.vmix',
         },
     ]);
 
-    assert.deepEqual(
-        group?.folders.map((f) => [f.label, f.depth]),
-        [
-            ['D:' + String.fromCharCode(92) + 'B', 0],
-            ['D:' + String.fromCharCode(92) + 'A', 0],
-            ['Day 1', 1],
-            ['Day 2', 1],
-        ],
-    );
+    assert.deepEqual(group?.folders, [
+        {
+            folder: '\\\\192.168.99.125\\Share\\IPA\\July 17-21\\Step 7\\IE Step 7 English v002',
+            name: 'IE Step 7 English v002',
+            where: '\\\\192.168.99.125\\Share\\…\\Step 7',
+        },
+    ]);
+});
+
+test('setRecentLast remembers the folder open inside a content folder without moving it', () => {
+    const recent = [
+        { folder: 'E:\\Event', base: null },
+        { folder: 'E:\\Other', base: null },
+    ];
+
+    const updated = setRecentLast(recent, 'e:\\event\\', 'E:\\Event\\Day 3');
+
+    assert.deepEqual(updated, [
+        { folder: 'E:\\Event', base: null, last: 'E:\\Event\\Day 3' },
+        { folder: 'E:\\Other', base: null },
+    ]);
+    // Opening the content folder itself forgets it
+    assert.deepEqual(setRecentLast(updated, 'E:\\Event', 'E:\\Event'), recent);
+    assert.deepEqual(setRecentLast(updated, 'E:\\Event', null), recent);
+});
+
+test('addRecentFolder keeps the folder that was open inside the content folder', () => {
+    const recent = [
+        { folder: 'E:\\Other', base: null },
+        { folder: 'E:\\Event', base: null, last: 'E:\\Event\\Day 3' },
+    ];
+
+    assert.deepEqual(addRecentFolder(recent, 'E:\\Event\\', undefined, 10)[0], {
+        folder: 'E:\\Event',
+        base: null,
+        last: 'E:\\Event\\Day 3',
+    });
+});
+
+test('parseRecentFolders reads the folder that was open inside a content folder', () => {
+    const raw = JSON.stringify([
+        { folder: 'E:\\Event\\', base: 'E:\\base.vmix', last: 'E:\\Event\\Day 3\\' },
+        { folder: 'E:\\Plain', last: 5 },
+    ]);
+
+    assert.deepEqual(parseRecentFolders(raw), [
+        { folder: 'E:\\Event', base: 'E:\\base.vmix', last: 'E:\\Event\\Day 3' },
+        { folder: 'E:\\Plain', base: undefined },
+    ]);
 });

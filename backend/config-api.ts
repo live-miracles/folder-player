@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { getFolderFiles, compareFiles } from './file-manager.js';
-import { getItemOptions, hasConfigFile, readConfig } from './config-file.js';
+import { getItemOptions, hasConfigFile, hasConfigFileAsync, readConfig } from './config-file.js';
 import { findBasePreset, getBasePresetAlerts, getExtraPresetNames } from './base-preset.js';
 import { buildPlaylist } from './playlist.js';
 import type { Alert } from './types.js';
@@ -26,6 +26,7 @@ export function getFolderState(folderPath: string) {
     const alerts: Alert[] = [
         ...getBasePresetAlerts(basePreset, config ?? new Map()),
         ...getExtraPresetAlerts(folderPath, configFile?.preset ?? null),
+        ...(hasConfigFile(folderPath) ? getNestedPlaylistAlerts(folderPath) : []),
         ...playlist.alerts,
         ...(configFile?.alerts ?? []),
     ].sort((a, b) => compareFiles(a.key, b.key));
@@ -42,13 +43,13 @@ export function getFolderState(folderPath: string) {
     };
 }
 
-// What the config page shows for a folder, as plain data for IPC
+// What the playlist editor shows for a folder, as plain data for IPC
 export function getFolderView(folderPath: string) {
     const state = getFolderState(folderPath);
     const hasConfig = state.config !== null;
-    const subfolders = hasConfig ? [] : getConfigSubfolders(folderPath);
-    // A folder with no config and no media that only groups playlists in its subfolders
-    const isContainer = !hasConfig && state.items.length === 0 && subfolders.length > 0;
+    // A folder with no config file and no numbered media is a container, or an empty folder: it
+    // has no playlist of its own to edit
+    const isContainer = !hasConfig && state.items.length === 0;
 
     let alerts = state.alerts;
     if (isContainer) {
@@ -71,7 +72,6 @@ export function getFolderView(folderPath: string) {
         alerts,
         hasConfig,
         isContainer,
-        subfolders,
     };
 }
 
@@ -109,56 +109,85 @@ function isFolderReadError(error: unknown) {
     return ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'UNKNOWN'].includes(code ?? '');
 }
 
-const MAX_SUBFOLDER_SCAN = 1000;
-
-export type ConfigSubfolder = {
-    path: string;
-    relative: string;
-    errors: number;
-    warnings: number;
-};
-
-// Descendant folders that have their own config file, so a folder without one can link to them
-export function getConfigSubfolders(folderPath: string) {
-    const result: ConfigSubfolder[] = [];
-    let scanned = 0;
-
-    function visit(currentPath: string) {
-        let entries: fs.Dirent[];
-        try {
-            entries = fs.readdirSync(currentPath, { withFileTypes: true });
-        } catch {
-            return; // unreadable folder: skip it
-        }
-
-        for (const entry of entries) {
-            if (!entry.isDirectory()) continue;
-            if (++scanned > MAX_SUBFOLDER_SCAN) return;
-
-            const subPath = path.join(currentPath, entry.name);
-            if (hasConfigFile(subPath)) {
-                let errors = 0;
-                let warnings = 0;
-                try {
-                    const alerts = getFolderState(subPath).alerts;
-                    errors = alerts.filter((a) => a.type === ALERT.ERROR).length;
-                    warnings = alerts.filter((a) => a.type === ALERT.WARNING).length;
-                } catch {
-                    errors = 1;
-                }
-                result.push({
-                    path: subPath,
-                    relative: path.relative(folderPath, subPath),
-                    errors,
-                    warnings,
-                });
-            }
-            visit(subPath);
-        }
+// Folders directly inside a playlist are never playlists, so one that has a config file of its own
+// is ignored: say so, because an operator may expect it to be built
+export function getNestedPlaylistAlerts(folderPath: string): Alert[] {
+    let entries: fs.Dirent[];
+    try {
+        entries = fs.readdirSync(folderPath, { withFileTypes: true });
+    } catch {
+        return [];
     }
 
-    visit(folderPath);
-    return result.sort((a, b) =>
-        a.relative.localeCompare(b.relative, undefined, { numeric: true, sensitivity: 'base' }),
+    const nested = entries
+        .filter((entry) => entry.isDirectory() && hasConfigFile(path.join(folderPath, entry.name)))
+        .map((entry) => entry.name)
+        .sort(naturalCompare);
+    if (nested.length === 0) return [];
+
+    return [
+        {
+            key: '',
+            type: ALERT.WARNING,
+            msg: `Folders inside a playlist are not playlists. ${nested.length === 1 ? 'This folder has' : 'These folders have'} a config file of its own, so ${nested.length === 1 ? 'it is' : 'they are'} ignored. Select ${nested.length === 1 ? 'it' : 'each one'} to build ${nested.length === 1 ? 'it' : 'them'}.`,
+            files: nested,
+        },
+    ];
+}
+
+export type SubfolderEntry = { name: string; path: string; isPlaylist: boolean };
+
+// Folders nobody puts playlists in
+const HIDDEN_FOLDERS = new Set(['$recycle.bin', 'system volume information']);
+
+export function isHiddenFolder(name: string) {
+    return name.startsWith('.') || name.startsWith('$') || HIDDEN_FOLDERS.has(name.toLowerCase());
+}
+
+const LISTING_CONCURRENCY = 8;
+
+// Day 2 before Day 10
+function naturalCompare(a: string, b: string) {
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+// The folders directly inside folderPath for the sidebar tree, in natural order, each marked when
+// it has a config file. Reads one level only and never blocks the main process: the folder may be
+// on a network share.
+export async function listSubfolders(folderPath: string): Promise<SubfolderEntry[]> {
+    let entries: fs.Dirent[];
+    try {
+        entries = await fs.promises.readdir(folderPath, { withFileTypes: true });
+    } catch (err) {
+        if (isFolderReadError(err)) {
+            throw new Error(`Folder is not found or cannot be opened: ${folderPath}`);
+        }
+        throw err;
+    }
+
+    const folders = entries
+        .filter((entry) => entry.isDirectory() && !isHiddenFolder(entry.name))
+        .map((entry) => ({ name: entry.name, path: path.join(folderPath, entry.name) }));
+
+    const result: SubfolderEntry[] = [];
+    let next = 0;
+    const worker = async () => {
+        while (next < folders.length) {
+            const folder = folders[next++]!;
+            result.push({ ...folder, isPlaylist: await hasConfigFileAsync(folder.path) });
+        }
+    };
+    await Promise.all(Array.from({ length: LISTING_CONCURRENCY }, worker));
+
+    return result.sort((a, b) => naturalCompare(a.name, b.name));
+}
+
+// Whether the folder can be read: false for a missing folder or an unreachable share
+export async function folderExists(folderPath: string, timeoutMs = 8000) {
+    const check = fs.promises.stat(folderPath).then(
+        (stat) => stat.isDirectory(),
+        () => false,
     );
+    const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), timeoutMs));
+    return Promise.race([check, timeout]);
 }

@@ -29,7 +29,7 @@ Result:
 07 Audio.mp3 + Image.png overlay
 ```
 
-On the config page, overlays are listed indented under the item they belong to.
+In the playlist editor, overlays are listed indented under the item they belong to.
 
 ## `+`: reuse one overlay
 
@@ -60,5 +60,5 @@ plays 03_1, then 03_2, then 03_3
 
 ## Subfolders
 
-The app saves the options you set on the config page in a `folder-player.vfp` file in the
+The app saves the options you set in the playlist editor in a `folder-player.vfp` file in the
 content folder. Subfolders that have their own `folder-player.vfp` get their own presets.

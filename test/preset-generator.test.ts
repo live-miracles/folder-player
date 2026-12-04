@@ -518,3 +518,94 @@ test('createPresetFileRecursively keeps an unreadable config file as it is', asy
         );
     });
 });
+
+test('createPresetFileRecursively stops at a playlist and ignores a config file inside it', async () => {
+    const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-stop-'));
+    const dayPath = path.join(rootPath, 'Day 1');
+    const innerPath = path.join(dayPath, 'Inner');
+
+    try {
+        fs.mkdirSync(innerPath, { recursive: true });
+        fs.writeFileSync(path.join(rootPath, 'base.vmix'), '<Preset>\r\n<State />\r\n</Preset>');
+        writeConfigFile(dayPath);
+        writeConfigFile(innerPath);
+        fs.writeFileSync(path.join(dayPath, '01 Video.mp4'), '');
+        fs.writeFileSync(path.join(innerPath, '01 Video.mp4'), '');
+
+        const report = await createPresetFileRecursively(rootPath, '', false, '', noTrash);
+
+        assert.deepEqual(
+            report.map(({ folder }) => folder),
+            [dayPath],
+        );
+        assert.equal(fs.existsSync(path.join(dayPath, 'Day 1.vmix')), true);
+        assert.equal(fs.existsSync(path.join(innerPath, 'Inner.vmix')), false);
+        assert.deepEqual(
+            report[0].alerts.filter((alert) => alert.msg.includes('not playlists'))[0]?.files,
+            ['Inner'],
+        );
+    } finally {
+        fs.rmSync(rootPath, { recursive: true, force: true });
+    }
+});
+
+test('createPresetFileRecursively builds the playlists below a folder and leaves its own numbered media alone', async () => {
+    const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-stray-'));
+    const dayPath = path.join(rootPath, 'Day 1');
+
+    try {
+        fs.mkdirSync(dayPath);
+        fs.writeFileSync(path.join(rootPath, 'base.vmix'), '<Preset>\r\n<State />\r\n</Preset>');
+        fs.writeFileSync(path.join(rootPath, '30 years intro.mp4'), '');
+        writeConfigFile(dayPath);
+        fs.writeFileSync(path.join(dayPath, '01 Video.mp4'), '');
+
+        const report = await createPresetFileRecursively(rootPath, '', false, '', noTrash);
+
+        assert.deepEqual(
+            report.map(({ folder, playlist }) => [folder, playlist]),
+            [
+                [rootPath, false],
+                [dayPath, true],
+            ],
+        );
+        assert.match(report[0].alerts[0].msg, /1 item in this folder was ignored/);
+        assert.equal(fs.existsSync(path.join(rootPath, 'folder-player.vfp')), false);
+        assert.equal(fs.existsSync(path.join(dayPath, 'Day 1.vmix')), true);
+    } finally {
+        fs.rmSync(rootPath, { recursive: true, force: true });
+    }
+});
+
+test('createPresetFileRecursively does not make a playlist of a folder below the selected one that has no config file', async () => {
+    const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-empty-below-'));
+
+    try {
+        fs.mkdirSync(path.join(rootPath, 'Plain'));
+        fs.writeFileSync(path.join(rootPath, 'Plain', '01 Video.mp4'), '');
+        fs.writeFileSync(path.join(rootPath, 'base.vmix'), '<Preset>\r\n<State />\r\n</Preset>');
+
+        const report = await createPresetFileRecursively(rootPath, '', false, '', noTrash);
+
+        assert.deepEqual(report, []);
+        assert.equal(fs.existsSync(path.join(rootPath, 'Plain', 'folder-player.vfp')), false);
+    } finally {
+        fs.rmSync(rootPath, { recursive: true, force: true });
+    }
+});
+
+test('createPresetFileRecursively skips hidden folders', async () => {
+    const rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-player-hidden-'));
+    const hiddenPath = path.join(rootPath, '.cache');
+
+    try {
+        fs.mkdirSync(hiddenPath);
+        fs.writeFileSync(path.join(rootPath, 'base.vmix'), '<Preset>\r\n<State />\r\n</Preset>');
+        writeConfigFile(hiddenPath);
+        fs.writeFileSync(path.join(hiddenPath, '01 Video.mp4'), '');
+
+        assert.deepEqual(await createPresetFileRecursively(rootPath, '', false, '', noTrash), []);
+    } finally {
+        fs.rmSync(rootPath, { recursive: true, force: true });
+    }
+});

@@ -64,7 +64,7 @@
       <form method="dialog">
         <div class="space-y-1.5 px-5 pt-5 pb-4">
           <h2 class="text-base font-semibold tracking-tight">Discard unsaved changes?</h2>
-          <p class="text-[13px] text-ink-muted">The options you changed on this page haven't been saved.</p>
+          <p class="text-[13px] text-ink-muted">The options you changed on this folder haven't been saved.</p>
         </div>
         <div class="flex justify-end gap-2 border-t border-line px-5 py-3">
           <button value="keep" class="btn btn-sm" autofocus>Keep editing</button>
@@ -73,196 +73,191 @@
       </form>
     </dialog>
 
-    <div class="relative h-full w-full">
-      <!-- HOME PAGE -->
-      <div id="home-page" class="absolute inset-0 overflow-y-auto">
-        <header class="app-header sticky top-0 z-20">
-          <div class="flex min-w-0 flex-1 items-center gap-2.5">
-            <img src="./icon.png" alt="" class="h-6 w-6" />
-            <span class="font-semibold tracking-tight">Folder Player</span>
-            <span class="chip h-5 px-1.5 text-[11px]">vMix</span>
+    <!-- PRESET SETTINGS -->
+    <dialog id="preset-settings-dialog" class="modal" style="width: min(520px, calc(100vw - 48px))">
+      <form method="dialog">
+        <div class="flex items-center gap-2 border-b border-line px-5 py-4">
+          <i data-lucide="settings" class="h-4 w-4 text-ink-subtle"></i>
+          <h2 class="text-base font-semibold tracking-tight">Preset settings</h2>
+        </div>
+        <div class="space-y-5 px-5 py-5">
+          <p class="text-[13px] text-ink-subtle">These apply every time a vMix preset is created, for any folder.</p>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="enable-bus-input" class="field-label">Enable bus</label>
+              <select id="enable-bus-input" class="select">
+                <option value="">None</option>
+                <option selected>A</option>
+                <option>B</option>
+                <option>C</option>
+                <option>D</option>
+                <option>E</option>
+                <option>F</option>
+              </select>
+              <p class="mt-1.5 text-xs text-ink-faint">This bus will be enabled for all the inputs in the playlist.</p>
+            </div>
+
+            <div>
+              <label for="collapse-inputs-input" class="field-label">Collapse inputs</label>
+              <select id="collapse-inputs-input" class="select">
+                <option value="1">Yes</option>
+                <option selected value="0">No</option>
+              </select>
+              <p class="mt-1.5 text-xs text-ink-faint">Inputs will appear minimized in vMix.</p>
+            </div>
           </div>
-          <div class="flex flex-1 items-center justify-end gap-2">
-            <button id="theme-toggle-btn" class="btn btn-sm btn-ghost btn-icon" title="Switch to light theme" aria-label="Switch to light theme">
-              <i data-lucide="sun" class="in-data-[theme=light]:hidden"></i>
-              <i data-lucide="moon" class="in-data-[theme=dark]:hidden"></i>
+
+          <div>
+            <label for="custom-parent-folder-input" class="field-label">Custom parent folder</label>
+            <input type="text" class="input" id="custom-parent-folder-input" list="custom-parent-folder-options" placeholder="D:\Livestream" />
+            <datalist id="custom-parent-folder-options">
+              <option value="D:\Livestream"></option>
+            </datalist>
+            <p class="mt-1.5 text-xs text-ink-faint">
+              Replaces the folder path before the playlist source folder in generated input paths. Leave empty to keep the original paths.
+            </p>
+          </div>
+        </div>
+        <div class="flex justify-end border-t border-line px-5 py-3">
+          <button class="btn btn-sm btn-primary" autofocus>Done</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="app" class="flex h-full w-full">
+      <!-- SIDEBAR -->
+      <aside id="sidebar" class="sidebar shrink-0" style="width: 288px">
+        <div class="sidebar-brand">
+          <img src="./icon.png" alt="" class="h-6 w-6" />
+          <span class="font-semibold tracking-tight">Folder Player</span>
+          <span class="chip h-5 px-1.5 text-[11px]">vMix</span>
+        </div>
+
+        <section class="flex min-h-0 flex-1 flex-col">
+          <div class="flex shrink-0 items-center justify-between px-3 pt-2.5 pb-1">
+            <h2 class="eyebrow">Folders</h2>
+            <button
+              id="select-play-folder-btn"
+              class="btn btn-sm btn-ghost btn-icon shrink-0"
+              title="Browse for a folder…"
+              aria-label="Browse for a folder">
+              <i data-lucide="folder-open"></i>
             </button>
-            <a
-              href="https://live-miracles.github.io/projects/folder-player/docs/"
-              target="_blank"
-              rel="noopener"
-              class="btn btn-sm btn-ghost"
-              title="Open documentation in your browser">
-              <i data-lucide="book-open"></i>
-              Docs
-              <i data-lucide="arrow-up-right" class="text-ink-faint"></i>
-            </a>
+          </div>
+          <ul id="folder-tree" role="tree" aria-label="Folders" class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2"></ul>
+        </section>
+
+        <div
+          id="recent-splitter"
+          class="splitter"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize recent folders"
+          tabindex="0"></div>
+
+        <section id="recent-section" class="flex shrink-0 flex-col" style="height: 38%">
+          <button id="recent-toggle" class="flex shrink-0 items-center gap-1.5 px-3 pt-2.5 pb-1 text-left" aria-expanded="true">
+            <i data-lucide="chevron-down" id="recent-chevron" class="h-3.5 w-3.5 text-ink-faint"></i>
+            <h2 class="eyebrow flex-1">Recent folders</h2>
+            <span id="recent-folders-count" class="text-xs text-ink-faint tabular-nums"></span>
+          </button>
+          <ul id="recent-folders-table" class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2"></ul>
+        </section>
+
+        <div class="sidebar-footer">
+          <button id="preset-settings-btn" class="btn btn-sm btn-ghost btn-icon" title="Preset settings" aria-label="Preset settings">
+            <i data-lucide="settings"></i>
+          </button>
+          <button id="theme-toggle-btn" class="btn btn-sm btn-ghost btn-icon" title="Switch to light theme" aria-label="Switch to light theme">
+            <i data-lucide="sun" class="in-data-[theme=light]:hidden"></i>
+            <i data-lucide="moon" class="in-data-[theme=dark]:hidden"></i>
+          </button>
+          <a
+            href="https://live-miracles.github.io/projects/folder-player/docs/"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-sm btn-ghost ml-auto"
+            title="Open documentation in your browser">
+            <i data-lucide="book-open"></i>
+            Docs
+            <i data-lucide="arrow-up-right" class="text-ink-faint"></i>
+          </a>
+        </div>
+      </aside>
+
+      <div id="sidebar-resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
+
+      <!-- PLAYLIST EDITOR -->
+      <main id="config-page" class="flex min-w-0 flex-1 flex-col">
+        <header class="app-header shrink-0">
+          <button id="sidebar-toggle-btn" class="btn btn-sm btn-ghost btn-icon shrink-0" title="Hide sidebar (Ctrl+B)" aria-label="Hide sidebar">
+            <i data-lucide="panel-left"></i>
+          </button>
+          <div class="min-w-0 flex-1">
+            <span id="config-title" class="block min-w-0 truncate text-[15px] font-semibold tracking-tight"></span>
+            <span id="config-base" class="block truncate text-xs text-ink-subtle"></span>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-2">
+            <div id="config-view-toggle" class="seg seg-icon hidden" aria-label="Config view">
+              <button id="config-list-view-btn" type="button" title="List view" aria-label="List view">
+                <i data-lucide="list"></i>
+              </button>
+              <button id="config-preview-view-btn" type="button" title="Preview view" aria-label="Preview view">
+                <i data-lucide="layout-grid"></i>
+              </button>
+            </div>
+            <button id="refresh-config-btn" class="btn btn-sm btn-icon" title="Refresh" aria-label="Refresh" disabled>
+              <i data-lucide="refresh-cw"></i>
+            </button>
+            <button id="generate-preset-btn" class="btn btn-sm" title="Create the vMix preset for this folder" disabled>
+              <i data-lucide="file-plus-2"></i>
+              Create vMix Preset
+            </button>
+            <button id="save-config-btn" class="btn btn-sm btn-primary" title="Save" disabled>
+              <i data-lucide="save"></i>
+              Save
+            </button>
           </div>
         </header>
 
-        <main class="mx-auto flex w-full max-w-220 flex-col gap-5 px-6 py-8">
-          <section class="panel overflow-hidden">
-            <!-- Content folder -->
-            <div class="p-5">
-              <label for="play-folder-input" class="field-label">Content folder</label>
-              <div
-                class="flex items-center gap-2 rounded-lg border border-line bg-canvas py-1 pr-1 pl-3 transition-colors focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/25 hover:border-line-strong">
-                <i data-lucide="folder" class="h-4 w-4 shrink-0 text-ink-faint"></i>
-                <textarea
-                  id="play-folder-input"
-                  class="min-h-6 flex-1 resize-none overflow-hidden bg-transparent py-1 leading-6 break-all whitespace-pre-wrap placeholder:text-ink-faint focus:outline-none"
-                  rows="1"
-                  placeholder="Select a folder of numbered media files"
-                  style="resize: none"></textarea>
-                <button id="clear-play-folder-btn" class="btn btn-sm btn-ghost btn-icon" title="Clear" aria-label="Clear">
-                  <i data-lucide="x"></i>
-                </button>
-                <button id="select-play-folder-btn" class="btn btn-sm">Browse…</button>
-              </div>
+        <div id="editor-scroll" class="relative flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+          <!-- Nothing to edit: no folder, loading, can't open, or a container -->
+          <div id="editor-message" class="editor-message hidden">
+            <i id="editor-message-icon" data-lucide="folder-open" class="h-9 w-9 stroke-[1.25] text-ink-faint"></i>
+            <h2 id="editor-message-title" class="text-base font-semibold tracking-tight"></h2>
+            <p id="editor-message-body" class="max-w-120 text-[13px] text-ink-subtle"></p>
+            <button id="editor-message-btn" class="btn btn-sm hidden"></button>
+          </div>
+
+          <div id="config-alerts" class="panel mx-auto hidden w-full max-w-300 shrink-0 p-4">
+            <div class="mb-3 flex items-center justify-between">
+              <h2 class="eyebrow">Report</h2>
+              <div id="config-report-summary"></div>
             </div>
+            <ul id="config-alerts-list" class="max-h-50 space-y-2.5 overflow-y-auto pr-1"></ul>
+          </div>
 
-            <!-- Preset settings -->
-            <div class="border-t border-line-faint px-5 pt-4 pb-5">
-              <div class="grid grid-cols-[repeat(2,minmax(0,8.5rem))_minmax(14rem,1fr)] gap-3">
-                <div>
-                  <label for="enable-bus-input" class="field-label">
-                    <span class="tip" data-tip="This bus will be enabled for all the inputs in the playlist.">Enable bus</span>
-                  </label>
-                  <select id="enable-bus-input" class="select">
-                    <option value="">None</option>
-                    <option selected>A</option>
-                    <option>B</option>
-                    <option>C</option>
-                    <option>D</option>
-                    <option>E</option>
-                    <option>F</option>
-                  </select>
-                </div>
+          <div id="config-list-view" class="panel mx-auto hidden w-full max-w-300 shrink-0 overflow-hidden">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="w-16">#</th>
+                  <th>File</th>
+                  <th class="w-32">Type</th>
+                  <th class="w-104">Options</th>
+                </tr>
+              </thead>
+              <tbody id="config-table"></tbody>
+            </table>
+          </div>
 
-                <div>
-                  <label for="collapse-inputs-input" class="field-label">
-                    <span class="tip" data-tip="Inputs will appear minimized in vMix.">Collapse inputs</span>
-                  </label>
-                  <select id="collapse-inputs-input" class="select">
-                    <option value="1">Yes</option>
-                    <option selected value="0">No</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label for="custom-parent-folder-input" class="field-label">
-                    <span
-                      class="tip"
-                      data-tip="Replaces the folder path before the playlist source folder in generated input paths. Leave empty to keep the original paths."
-                      >Custom parent folder</span
-                    >
-                  </label>
-                  <input type="text" class="input" id="custom-parent-folder-input" list="custom-parent-folder-options" placeholder="D:\Livestream" />
-                  <datalist id="custom-parent-folder-options">
-                    <option value="D:\Livestream"></option>
-                  </datalist>
-                </div>
-              </div>
-            </div>
-
-            <!-- Actions -->
-            <div class="flex items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-5 py-3">
-              <button id="edit-config-btn" class="btn">
-                <i data-lucide="sliders-horizontal"></i>
-                Open Config
-              </button>
-              <button id="create-preset-btn" class="btn btn-primary">
-                <i data-lucide="file-plus-2"></i>
-                Create vMix Preset
-              </button>
-            </div>
-          </section>
-
-          <section class="panel overflow-hidden">
-            <div class="flex items-center justify-between px-5 pt-4 pb-2">
-              <h2 class="eyebrow">Recent folders</h2>
-              <span id="recent-folders-count" class="text-xs text-ink-faint tabular-nums"></span>
-            </div>
-            <ul id="recent-folders-table" class="max-h-90 overflow-y-auto px-2 pb-2"></ul>
-          </section>
-        </main>
-      </div>
-
-      <!-- CONFIG PAGE -->
-      <div id="config-page" class="absolute inset-0 hidden overflow-hidden">
-        <div class="flex h-full flex-col">
-          <header class="app-header shrink-0">
-            <button id="cancel-config-btn" class="btn btn-sm btn-ghost btn-icon shrink-0" title="Back" aria-label="Back">
-              <i data-lucide="arrow-left"></i>
-            </button>
-            <div class="min-w-0 flex-1">
-              <span id="config-title" class="block min-w-0 text-[15px] font-semibold tracking-tight"></span>
-              <span id="config-base" class="block truncate text-xs text-ink-subtle"></span>
-            </div>
-
-            <div class="flex shrink-0 items-center gap-2">
-              <div id="config-view-toggle" class="seg seg-icon" aria-label="Config view">
-                <button id="config-list-view-btn" type="button" title="List view" aria-label="List view">
-                  <i data-lucide="list"></i>
-                </button>
-                <button id="config-preview-view-btn" type="button" title="Preview view" aria-label="Preview view">
-                  <i data-lucide="layout-grid"></i>
-                </button>
-              </div>
-              <button id="refresh-config-btn" class="btn btn-sm btn-icon" title="Refresh" aria-label="Refresh">
-                <i data-lucide="refresh-cw"></i>
-              </button>
-              <button id="generate-preset-btn" class="btn btn-sm" title="Save changes and create the vMix preset for this folder">
-                <i data-lucide="file-plus-2"></i>
-                Create vMix Preset
-              </button>
-              <button id="save-config-btn" class="btn btn-sm btn-primary" title="Save">
-                <i data-lucide="save"></i>
-                Save
-              </button>
-            </div>
-          </header>
-
-          <div class="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-            <div id="config-alerts" class="panel shrink-0 p-4">
-              <div class="mb-3 flex items-center justify-between">
-                <h2 class="eyebrow">Report</h2>
-                <div id="config-report-summary"></div>
-              </div>
-              <ul id="config-alerts-list" class="max-h-50 space-y-2.5 overflow-y-auto pr-1"></ul>
-            </div>
-
-            <div id="config-subfolders" class="panel mx-auto hidden w-full max-w-300 shrink-0 overflow-hidden">
-              <div class="px-5 pt-4 pb-2">
-                <div class="flex items-center justify-between">
-                  <h2 class="eyebrow">Playlists in subfolders</h2>
-                  <span id="config-subfolders-count" class="text-xs text-ink-faint tabular-nums"></span>
-                </div>
-                <p id="config-subfolders-note" class="mt-1 text-[13px] text-ink-subtle"></p>
-              </div>
-              <ul id="config-subfolders-list" class="max-h-90 overflow-y-auto px-2 pb-2"></ul>
-            </div>
-
-            <div id="config-list-view" class="panel mx-auto w-full max-w-300 shrink-0 overflow-hidden">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th class="w-16">#</th>
-                    <th>File</th>
-                    <th class="w-32">Type</th>
-                    <th class="w-104">Options</th>
-                  </tr>
-                </thead>
-                <tbody id="config-table"></tbody>
-              </table>
-            </div>
-
-            <div id="config-preview-scroll" class="hidden w-full shrink-0">
-              <div id="config-preview-view" class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3"></div>
-            </div>
+          <div id="config-preview-scroll" class="hidden w-full shrink-0">
+            <div id="config-preview-view" class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3"></div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
 
     <script src="./lucide.min.js"></script>

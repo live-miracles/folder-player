@@ -1,5 +1,6 @@
 import './theme.js';
-import { getEditedConfig, hasUnsavedChanges, renderConfigPage } from './config.js';
+import { clearConfigPage, getEditedConfig, hasUnsavedChanges, renderConfigPage } from './config.js';
+import { hideEditorMessage, showEditorMessage } from './editor-message.js';
 import {
     showErrorAlert,
     showSuccessAlert,
@@ -7,16 +8,25 @@ import {
     getAlertItemHtml,
     getReportSummaryHtml,
 } from './utils.js';
-import type { Alert } from './types.js';
+import type { FolderView } from './types.js';
 import {
     addRecentFolder as addRecent,
-    folderKey,
     groupRecentFolders,
     parseRecentFolders,
     removeRecentFolder as removeRecent,
-    setRecentBase,
+    setRecentLast,
     type RecentFolder,
 } from './recent-folders.js';
+import {
+    baseName,
+    chooseContentFolder,
+    folderKey,
+    isInside,
+    normalizeFolderPath,
+    parentPath,
+    relativeTitle,
+} from './paths.js';
+import { FolderTree } from './tree.js';
 
 const RECENT_FOLDERS_LIMIT = 50;
 
@@ -66,123 +76,549 @@ updateDismissBtn.onclick = () => updateToast.classList.add('hidden');
 updateBtn.onclick = () => window.api.installUpdate();
 
 // ===== UI Elements =====
-const playFolderInput = document.getElementById('play-folder-input') as HTMLTextAreaElement;
+const appElement = document.getElementById('app')!;
+const sidebar = document.getElementById('sidebar')!;
+const sidebarResizer = document.getElementById('sidebar-resizer')!;
+const sidebarToggleBtn = document.getElementById('sidebar-toggle-btn') as HTMLButtonElement;
+const recentSection = document.getElementById('recent-section')!;
+const recentSplitter = document.getElementById('recent-splitter')!;
+const recentToggle = document.getElementById('recent-toggle') as HTMLButtonElement;
+const recentList = document.getElementById('recent-folders-table')!;
+const selectPlayFolderBtn = document.getElementById('select-play-folder-btn') as HTMLButtonElement;
+
+const presetSettingsDialog = document.getElementById('preset-settings-dialog') as HTMLDialogElement;
 const customParentFolderInput = document.getElementById(
     'custom-parent-folder-input',
 ) as HTMLInputElement;
-
 const enableBusInput = document.getElementById('enable-bus-input') as HTMLInputElement;
 const collapseInputsInput = document.getElementById('collapse-inputs-input') as HTMLInputElement;
-const editConfigBtn = document.getElementById('edit-config-btn') as HTMLButtonElement;
-const createPresetBtn = document.getElementById('create-preset-btn') as HTMLButtonElement;
-const selectPlayFolderBtn = document.getElementById('select-play-folder-btn') as HTMLButtonElement;
 
-// ===== Navigation =====
-
-const homePage = document.getElementById('home-page')!;
 const configPage = document.getElementById('config-page')!;
-
-function goToHomePage() {
-    configPage.classList.add('hidden');
-    homePage.classList.remove('hidden');
-    requestAnimationFrame(resizePathInputs);
-}
-
-function goToConfigPage() {
-    homePage.classList.add('hidden');
-    configPage.classList.remove('hidden');
-}
+const saveConfigBtn = document.getElementById('save-config-btn') as HTMLButtonElement;
+const refreshConfigBtn = document.getElementById('refresh-config-btn') as HTMLButtonElement;
+const generatePresetBtn = document.getElementById('generate-preset-btn') as HTMLButtonElement;
 
 // ===== Local Storage =====
 const STORAGE_KEYS = {
     ENABLE_BUS: 'enableBus',
     COLLAPSE_INPUTS: 'collapseInputs',
+    // The content folder, which is the root of the folder tree
     PLAY_FOLDER: 'playFolder',
     CUSTOM_PARENT_FOLDER: 'customParentFolder',
     RECENT_FOLDERS: 'recentFolders',
+    SIDEBAR_WIDTH: 'sidebarWidth',
+    SIDEBAR_COLLAPSED: 'sidebarCollapsed',
+    RECENT_COLLAPSED: 'recentCollapsed',
+    RECENT_HEIGHT: 'recentHeight',
+    RECENT_GROUPS_COLLAPSED: 'recentGroupsCollapsed',
+    TREE_EXPANDED: 'treeExpanded',
 };
 
-function getRecentFolders(): RecentFolder[] {
-    return parseRecentFolders(localStorage.getItem(STORAGE_KEYS.RECENT_FOLDERS));
-}
-
-function saveRecentFolders(folders: RecentFolder[]) {
-    localStorage.setItem(STORAGE_KEYS.RECENT_FOLDERS, JSON.stringify(folders));
-    renderRecentFolders();
-}
-
-// base is the folder's base preset when the caller already knows it; otherwise it is looked up
-function addRecentFolder(folder: string, base?: string | null) {
-    saveRecentFolders(addRecent(getRecentFolders(), folder, base, RECENT_FOLDERS_LIMIT));
-    if (base === undefined) void lookUpRecentBase(folder);
-}
-
-// Remembers where the folder's base preset is, so folders sharing one are listed together
-async function lookUpRecentBase(folder: string) {
+function readStorage(key: string) {
     try {
-        const state = await window.api.getFolderState(folder);
-        saveRecentFolders(setRecentBase(getRecentFolders(), folder, state.baseFile));
+        return localStorage.getItem(key);
     } catch {
-        // The folder is gone or unreadable; try again the next time it is added or the app starts
+        return null;
     }
 }
 
-// Folders saved by an older version, or whose lookup failed, have no base yet
-function lookUpMissingRecentBases() {
-    for (const { folder, base } of getRecentFolders()) {
-        if (base === undefined) void lookUpRecentBase(folder);
+function writeStorage(key: string, value: string) {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        // Storage is full or unavailable: the setting is just not remembered
     }
 }
 
-function setPlayFolder(folder: string) {
-    playFolderInput.value = folder;
-    localStorage.setItem(STORAGE_KEYS.PLAY_FOLDER, folder);
-    resizeTextArea(playFolderInput);
-    renderRecentFolders();
+function readJson<T>(key: string, fallback: T): T {
+    try {
+        return JSON.parse(readStorage(key) ?? '') as T;
+    } catch {
+        return fallback;
+    }
 }
 
-function resizeTextArea(textArea: HTMLTextAreaElement) {
-    if (textArea.offsetParent === null) return;
+// ===== Sidebar layout =====
+const SIDEBAR_MIN_WIDTH = 200;
+const SIDEBAR_MAX_WIDTH = 560;
+const SIDEBAR_KEY_STEP = 16;
 
-    textArea.style.height = 'auto';
-    textArea.style.height = `${textArea.scrollHeight}px`;
+function clamp(value: number, min: number, max: number) {
+    return Math.min(Math.max(value, min), Math.max(min, max));
 }
 
-function resizePathInputs() {
-    resizeTextArea(playFolderInput);
+// The editor needs room for its buttons, so the sidebar never takes more than the window less 400px
+function setSidebarWidth(width: number, remember = false) {
+    const clamped = clamp(
+        Math.round(width),
+        SIDEBAR_MIN_WIDTH,
+        Math.min(SIDEBAR_MAX_WIDTH, window.innerWidth - 400),
+    );
+    sidebar.style.width = `${clamped}px`;
+    if (remember) writeStorage(STORAGE_KEYS.SIDEBAR_WIDTH, String(clamped));
+    return clamped;
 }
 
-playFolderInput.addEventListener('input', () => {
-    localStorage.setItem(STORAGE_KEYS.PLAY_FOLDER, playFolderInput.value);
-    resizeTextArea(playFolderInput);
+function setSidebarCollapsed(collapsed: boolean) {
+    appElement.classList.toggle('sidebar-collapsed', collapsed);
+    const label = collapsed ? 'Show sidebar (Ctrl+B)' : 'Hide sidebar (Ctrl+B)';
+    sidebarToggleBtn.title = label;
+    sidebarToggleBtn.setAttribute('aria-label', label.replace(' (Ctrl+B)', ''));
+    writeStorage(STORAGE_KEYS.SIDEBAR_COLLAPSED, collapsed ? '1' : '0');
+}
+
+sidebarToggleBtn.addEventListener('click', () =>
+    setSidebarCollapsed(!appElement.classList.contains('sidebar-collapsed')),
+);
+
+// Calls onMove with the pointer position while the handle is dragged
+function makeDraggable(
+    handle: HTMLElement,
+    onMove: (event: PointerEvent) => void,
+    onEnd: () => void,
+) {
+    handle.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        handle.setPointerCapture(event.pointerId);
+        handle.classList.add('is-dragging');
+        document.body.style.userSelect = 'none';
+    });
+    handle.addEventListener('pointermove', (event) => {
+        if (handle.hasPointerCapture(event.pointerId)) onMove(event);
+    });
+    const end = (event: PointerEvent) => {
+        if (!handle.hasPointerCapture(event.pointerId)) return;
+        handle.releasePointerCapture(event.pointerId);
+        handle.classList.remove('is-dragging');
+        document.body.style.userSelect = '';
+        onEnd();
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+}
+
+makeDraggable(
+    sidebarResizer,
+    (event) => setSidebarWidth(event.clientX),
+    () => writeStorage(STORAGE_KEYS.SIDEBAR_WIDTH, String(Math.round(sidebar.offsetWidth))),
+);
+sidebarResizer.addEventListener('keydown', (event) => {
+    const step =
+        event.key === 'ArrowLeft'
+            ? -SIDEBAR_KEY_STEP
+            : event.key === 'ArrowRight'
+              ? SIDEBAR_KEY_STEP
+              : 0;
+    if (!step) return;
+    event.preventDefault();
+    setSidebarWidth(sidebar.offsetWidth + step, true);
 });
-window.addEventListener('resize', resizePathInputs);
+
+const RECENT_MIN_HEIGHT = 90;
+const RECENT_KEY_STEP = 24;
+
+function setRecentHeight(height: number, remember = false) {
+    const clamped = clamp(Math.round(height), RECENT_MIN_HEIGHT, sidebar.clientHeight - 300);
+    recentSection.style.height = `${clamped}px`;
+    if (remember) writeStorage(STORAGE_KEYS.RECENT_HEIGHT, String(clamped));
+}
+
+// A collapsed Recent folders list is only its heading
+function setRecentCollapsed(collapsed: boolean) {
+    recentSection.style.height = collapsed ? 'auto' : '';
+    recentList.classList.toggle('hidden', collapsed);
+    recentSplitter.classList.toggle('is-hidden', collapsed);
+    recentToggle.setAttribute('aria-expanded', String(!collapsed));
+    recentToggle.querySelector('svg')?.classList.toggle('-rotate-90', collapsed);
+    writeStorage(STORAGE_KEYS.RECENT_COLLAPSED, collapsed ? '1' : '0');
+    if (!collapsed) {
+        const saved = Number(readStorage(STORAGE_KEYS.RECENT_HEIGHT));
+        recentSection.style.height = saved > 0 ? `${saved}px` : '38%';
+        if (saved > 0) setRecentHeight(saved);
+    }
+}
+
+recentToggle.addEventListener('click', () =>
+    setRecentCollapsed(recentToggle.getAttribute('aria-expanded') === 'true'),
+);
+makeDraggable(
+    recentSplitter,
+    (event) => {
+        // The section ends where the sidebar footer starts, so its height is the distance up to it
+        const footerTop = recentSection.getBoundingClientRect().bottom;
+        setRecentHeight(footerTop - event.clientY);
+    },
+    () => writeStorage(STORAGE_KEYS.RECENT_HEIGHT, String(Math.round(recentSection.offsetHeight))),
+);
+recentSplitter.addEventListener('keydown', (event) => {
+    const step =
+        event.key === 'ArrowUp'
+            ? RECENT_KEY_STEP
+            : event.key === 'ArrowDown'
+              ? -RECENT_KEY_STEP
+              : 0;
+    if (!step) return;
+    event.preventDefault();
+    setRecentHeight(recentSection.offsetHeight + step, true);
+});
+
+window.addEventListener('resize', () => setSidebarWidth(sidebar.offsetWidth));
+
+// ===== Preset settings =====
 enableBusInput.addEventListener('input', () => {
-    localStorage.setItem(STORAGE_KEYS.ENABLE_BUS, enableBusInput.value);
+    writeStorage(STORAGE_KEYS.ENABLE_BUS, enableBusInput.value);
 });
 collapseInputsInput.addEventListener('input', () => {
-    localStorage.setItem(STORAGE_KEYS.COLLAPSE_INPUTS, collapseInputsInput.value);
+    writeStorage(STORAGE_KEYS.COLLAPSE_INPUTS, collapseInputsInput.value);
 });
 customParentFolderInput.addEventListener('input', () => {
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_PARENT_FOLDER, customParentFolderInput.value);
+    writeStorage(STORAGE_KEYS.CUSTOM_PARENT_FOLDER, customParentFolderInput.value);
 });
 
-function init() {
-    enableBusInput.value = localStorage.getItem(STORAGE_KEYS.ENABLE_BUS) ?? 'A';
-    collapseInputsInput.value = localStorage.getItem(STORAGE_KEYS.COLLAPSE_INPUTS) ?? '0';
-    customParentFolderInput.value = localStorage.getItem(STORAGE_KEYS.CUSTOM_PARENT_FOLDER) ?? '';
+document
+    .getElementById('preset-settings-btn')!
+    .addEventListener('click', () => presetSettingsDialog.showModal());
 
-    setPlayFolder(
-        localStorage.getItem(STORAGE_KEYS.PLAY_FOLDER) ?? getRecentFolders()[0]?.folder ?? '',
-    );
+// ===== Recent folders =====
+let recentFolders: RecentFolder[] = parseRecentFolders(readStorage(STORAGE_KEYS.RECENT_FOLDERS));
+// Recent folders that could not be opened or reached, until they open again
+const unreachable = new Set<string>();
+
+function saveRecentFolders(folders: RecentFolder[]) {
+    recentFolders = folders;
+    writeStorage(STORAGE_KEYS.RECENT_FOLDERS, JSON.stringify(folders));
     renderRecentFolders();
-    lookUpMissingRecentBases();
+}
 
-    // The app was started by opening a folder-player.vfp file
-    window.api.getLaunchFolder().then((folder) => {
-        if (folder) openConfigForFolder(folder);
+function getCollapsedGroups() {
+    return new Set(readJson<string[]>(STORAGE_KEYS.RECENT_GROUPS_COLLAPSED, []));
+}
+
+function toggleGroup(key: string) {
+    const collapsed = getCollapsedGroups();
+    if (!collapsed.delete(key)) collapsed.add(key);
+    writeStorage(STORAGE_KEYS.RECENT_GROUPS_COLLAPSED, JSON.stringify([...collapsed]));
+    renderRecentFolders();
+}
+
+function renderRecentFolders() {
+    recentList.innerHTML = '';
+    document.getElementById('recent-folders-count')!.textContent = recentFolders.length
+        ? String(recentFolders.length)
+        : '';
+
+    if (recentFolders.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'px-3 py-6 text-center text-[13px] text-ink-faint';
+        empty.textContent = 'Folders you open will show up here.';
+        recentList.appendChild(empty);
+        return;
+    }
+
+    const current = folderKey(contentFolder);
+    const collapsedGroups = getCollapsedGroups();
+
+    for (const group of groupRecentFolders(recentFolders)) {
+        // A group of one is just its row; the header is for folders that share a base preset
+        const hasHeader = group.folders.length > 1;
+        const isCollapsed = hasHeader && collapsedGroups.has(group.key);
+
+        if (hasHeader) {
+            const header = document.createElement('li');
+            const row = document.createElement('div');
+            row.className = 'tree-row mt-1';
+            row.tabIndex = 0;
+            row.setAttribute('role', 'button');
+            row.setAttribute('aria-expanded', String(!isCollapsed));
+            row.title = group.base ?? 'No base preset found';
+            row.innerHTML = `
+                <i data-lucide="${isCollapsed ? 'chevron-right' : 'chevron-down'}" class="text-ink-faint"></i>
+                <i data-lucide="file-cog" class="text-ink-faint"></i>
+                <span class="min-w-0 flex-1 truncate text-xs font-medium text-ink-subtle"></span>
+                <span class="text-xs text-ink-faint tabular-nums">${group.folders.length}</span>`;
+            row.querySelector('span')!.textContent =
+                group.base && group.location ? baseName(group.location) : 'No base preset';
+            row.addEventListener('click', () => toggleGroup(group.key));
+            row.addEventListener('keydown', (event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                toggleGroup(group.key);
+            });
+            header.appendChild(row);
+            recentList.appendChild(header);
+        }
+        if (isCollapsed) continue;
+
+        for (const { folder, name, where } of group.folders) {
+            const isCurrent = folderKey(folder) === current;
+            const isUnreachable = unreachable.has(folderKey(folder));
+            const entry = recentFolders.find((e) => folderKey(e.folder) === folderKey(folder))!;
+            // Under a header, the location is only worth a line when it differs from the group's
+            const parent = parentPath(folder);
+            const showWhere =
+                where !== null &&
+                (!hasHeader ||
+                    !group.location ||
+                    (parent !== null && folderKey(parent) !== folderKey(group.location)));
+
+            const li = document.createElement('li');
+            const row = document.createElement('div');
+            row.className = `group tree-row py-1 ${isCurrent ? 'is-selected' : ''} ${isUnreachable ? 'is-unreachable' : ''}`;
+            row.style.paddingLeft = hasHeader ? '24px' : '8px';
+            row.tabIndex = 0;
+            row.setAttribute('role', 'button');
+            row.title = isUnreachable ? `${folder}\nCan't reach this folder` : folder;
+            row.innerHTML = `
+                <i data-lucide="${isCurrent ? 'folder-open' : 'folder'}" class="${isCurrent ? 'text-accent-ink' : 'text-ink-faint'}"></i>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate ${isCurrent ? 'text-ink' : ''}"></span>
+                    ${showWhere ? '<span class="block truncate text-[11px] leading-4 text-ink-faint"></span>' : ''}
+                </span>`;
+            const lines = row.querySelectorAll<HTMLElement>('.block');
+            lines[0]!.textContent = name;
+            if (showWhere && lines[1]) lines[1].textContent = where;
+
+            const open = () => void openRecent(entry);
+            row.addEventListener('click', open);
+            row.addEventListener('keydown', (event) => {
+                if (event.target !== row || (event.key !== 'Enter' && event.key !== ' ')) return;
+                event.preventDefault();
+                open();
+            });
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className =
+                'tree-action opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-danger';
+            deleteBtn.title = 'Remove from recent';
+            deleteBtn.setAttribute('aria-label', 'Remove from recent');
+            deleteBtn.innerHTML = '<i data-lucide="x"></i>';
+            deleteBtn.addEventListener('click', (event) => {
+                event.stopPropagation(); // Prevent opening the folder
+                saveRecentFolders(removeRecent(recentFolders, folder));
+            });
+            row.appendChild(deleteBtn);
+
+            li.appendChild(row);
+            recentList.appendChild(li);
+        }
+    }
+
+    (window as any).lucide?.createIcons();
+}
+
+// Finds out which recent folders can't be reached, without holding up anything: a share that is
+// switched off can take many seconds to answer
+async function checkRecentReachability() {
+    const queue = [...recentFolders];
+    const worker = async () => {
+        for (let entry = queue.shift(); entry; entry = queue.shift()) {
+            const key = folderKey(entry.folder);
+            let exists = true;
+            try {
+                exists = await window.api.folderExists(entry.folder);
+            } catch {
+                exists = false;
+            }
+            if (exists) unreachable.delete(key);
+            else unreachable.add(key);
+            renderRecentFolders();
+        }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+}
+
+// A recent folder opens where it was left: the playlist that was open inside it
+async function openRecent(entry: RecentFolder) {
+    const last = entry.last && isInside(entry.last, entry.folder) ? entry.last : '';
+    if (last && (await openFolder(last)) !== 'failed') return;
+    await openFolder(entry.folder);
+}
+
+// ===== Folder tree =====
+// The content folder is the root of the tree; the folder shown in the editor is inside it
+let contentFolder = '';
+let currentFolder = '';
+let currentView: FolderView | null = null;
+let loadToken = 0;
+
+const tree = new FolderTree(document.getElementById('folder-tree')!, {
+    onSelect: (folder) => void openFolder(folder),
+    onUp: (root) => goUpOneLevel(root),
+    onExpandedChange: saveExpandedFolders,
+    listSubfolders: (folder) => window.api.listSubfolders(folder),
+});
+
+// The open folders of each content folder, so they are open again next time
+function saveExpandedFolders(paths: string[]) {
+    if (!contentFolder) return;
+    const all = readJson<Record<string, string[]>>(STORAGE_KEYS.TREE_EXPANDED, {});
+    const key = folderKey(contentFolder);
+    delete all[key]; // moves it last, so the oldest content folders are dropped first
+    if (paths.length > 0) all[key] = paths.slice(0, 300);
+    const keys = Object.keys(all);
+    for (const old of keys.slice(0, Math.max(0, keys.length - 30))) delete all[old];
+    writeStorage(STORAGE_KEYS.TREE_EXPANDED, JSON.stringify(all));
+}
+
+function getExpandedFolders(folder: string) {
+    return (
+        readJson<Record<string, string[]>>(STORAGE_KEYS.TREE_EXPANDED, {})[folderKey(folder)] ?? []
+    );
+}
+
+function setContentFolder(folder: string, isPlaylist = false) {
+    contentFolder = normalizeFolderPath(folder);
+    writeStorage(STORAGE_KEYS.PLAY_FOLDER, contentFolder);
+    tree.setRoot(contentFolder, isPlaylist);
+    renderRecentFolders();
+}
+
+// Shows the folder above the content folder, with the open folder still selected
+function goUpOneLevel(root: string) {
+    const parent = parentPath(root);
+    if (!parent) return;
+
+    // What was open under the old content folder stays open under the new one
+    const open = tree.getExpanded();
+    setContentFolder(parent);
+    void showInTree(currentFolder, parent, open);
+}
+
+// Opens the folders that were open before, then the way down to the folder, and selects it
+async function showInTree(folder: string, root: string, alsoOpen: string[] = []) {
+    await tree.restoreExpanded([...getExpandedFolders(root), ...alsoOpen]);
+    if (!folder) return;
+    await tree.reveal(folder);
+    if (folderKey(folder) === folderKey(currentFolder)) tree.select(folder);
+}
+
+// ===== Opening folders =====
+type OpenResult = 'opened' | 'cancelled' | 'failed';
+
+function setLoading(loading: boolean) {
+    configPage.classList.toggle('is-loading', loading);
+    configPage.setAttribute('aria-busy', String(loading));
+}
+
+function updateActionButtons() {
+    generatePresetBtn.disabled = !currentFolder;
+    refreshConfigBtn.disabled = !currentFolder;
+}
+
+function updateDirtyDot() {
+    tree.setDirty(currentFolder && hasUnsavedChanges() ? currentFolder : '');
+}
+configPage.addEventListener('input', updateDirtyDot);
+configPage.addEventListener('change', updateDirtyDot);
+
+function errorText(err: unknown) {
+    return String(err instanceof Error ? err.message : err).replace(
+        /^Error invoking remote method '[^']+': (Error: )?/,
+        '',
+    );
+}
+
+// Opens a folder in the editor: a folder inside the content folder keeps it and is shown in the
+// tree, any other folder becomes the content folder. Asks before dropping unsaved edits.
+async function openFolder(path: string, force = false): Promise<OpenResult> {
+    const folder = normalizeFolderPath(path);
+    if (!folder) return 'failed';
+    if (!force && currentView && folderKey(folder) === folderKey(currentFolder)) return 'opened';
+    if (!(await confirmDiscardChanges())) return 'cancelled';
+
+    const token = ++loadToken;
+    setLoading(true);
+    let state: FolderView;
+    try {
+        state = await window.api.getFolderState(folder);
+    } catch (err) {
+        if (token !== loadToken) return 'cancelled';
+        setLoading(false);
+        unreachable.add(folderKey(folder));
+        renderRecentFolders();
+
+        const message = errorText(err);
+        showErrorAlert(`Could not open this folder.\n\n${message}`);
+        if (!currentView) {
+            showEditorMessage({
+                icon: 'unplug',
+                title: "Can't open this folder",
+                body: message,
+                button: { label: 'Try again', onClick: () => void openFolder(folder, true) },
+            });
+        }
+        return 'failed';
+    }
+    if (token !== loadToken) return 'cancelled';
+
+    setLoading(false);
+    unreachable.delete(folderKey(folder));
+    showFolder(folder, state);
+    return 'opened';
+}
+
+function showFolder(folder: string, state: FolderView) {
+    const rootChanged = !contentFolder || !isInside(folder, contentFolder);
+    if (rootChanged) {
+        // A playlist opens with the folder holding its base preset, so the days of an event are
+        // beside the day that was opened
+        const root = chooseContentFolder(folder, state);
+        setContentFolder(root, state.hasConfig && folderKey(root) === folderKey(folder));
+        saveRecentFolders(addRecent(recentFolders, root, state.baseFile, RECENT_FOLDERS_LIMIT));
+    }
+    saveRecentFolders(setRecentLast(recentFolders, contentFolder, folder));
+
+    currentFolder = folder;
+    currentView = state;
+    renderConfigPage(state, relativeTitle(contentFolder, folder));
+    updateActionButtons();
+
+    tree.markPlaylist(folder, state.hasConfig);
+    tree.select(folder);
+    updateDirtyDot();
+    if (rootChanged) void showInTree(folder, contentFolder);
+    else void tree.reveal(folder).then(() => tree.select(folder));
+}
+
+// Reloads the open folder from disk, after an edit or a refresh
+async function reloadCurrentFolder() {
+    if (!currentFolder) return;
+    const state = await window.api.getFolderState(currentFolder);
+    currentView = state;
+    renderConfigPage(state, relativeTitle(contentFolder, currentFolder));
+    tree.markPlaylist(currentFolder, state.hasConfig);
+    updateDirtyDot();
+}
+
+function showNoFolder() {
+    currentFolder = '';
+    currentView = null;
+    clearConfigPage();
+    updateActionButtons();
+    showEditorMessage({
+        icon: 'folder-open',
+        title: 'Choose a content folder',
+        body: 'Pick the folder of an event or of a single playlist. The folders in it appear on the left, and the folders you open are kept under Recent folders.',
+        button: { label: 'Browse…', onClick: () => void browseForFolder() },
     });
 }
+
+// ===== Browse =====
+async function browseForFolder() {
+    selectPlayFolderBtn.disabled = true;
+
+    try {
+        const folder = await window.api.selectPlayFolder(contentFolder || currentFolder);
+        if (folder) await openFolder(folder);
+    } catch (err) {
+        showErrorAlert(err);
+    } finally {
+        selectPlayFolderBtn.disabled = false;
+    }
+}
+selectPlayFolderBtn.addEventListener('click', () => void browseForFolder());
+
+window.api.onOpenFolder((folder) => void openFolder(folder));
 
 // ===== Page Zooming like in Chrome =====
 const container = document.getElementById('zoom-ui') as HTMLDivElement;
@@ -228,6 +664,11 @@ window.addEventListener('keydown', (e) => {
     // Normalize keys
     const key = e.key;
 
+    if (key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setSidebarCollapsed(!appElement.classList.contains('sidebar-collapsed'));
+    }
+
     if (key === '=' || key === '+') {
         e.preventDefault();
         window.api.zoomIn();
@@ -244,144 +685,10 @@ window.addEventListener('keydown', (e) => {
     }
 });
 
-// ===== Home Page =====
-function renderRecentFolders() {
-    const folders = getRecentFolders();
-    const current = playFolderInput.value.trim();
+// ===== Creating the preset =====
 
-    const list = document.getElementById('recent-folders-table')!;
-    list.innerHTML = '';
-    document.getElementById('recent-folders-count')!.textContent = folders.length
-        ? String(folders.length)
-        : '';
-
-    if (folders.length === 0) {
-        const empty = document.createElement('li');
-        empty.className = 'px-3 py-6 text-center text-[13px] text-ink-faint';
-        empty.textContent = 'Folders you open will show up here.';
-        list.appendChild(empty);
-        return;
-    }
-
-    // Folders sharing a base preset are listed together under where that base is
-    const groups = groupRecentFolders(folders);
-    const hasBases = groups.some((group) => group.base);
-    groups.forEach((group) => {
-        if (hasBases) {
-            const header = document.createElement('li');
-            header.className = 'mt-2 flex items-center gap-2 px-3 pt-1 pb-0.5 first:mt-0';
-            header.title = group.base ?? 'No base preset found';
-            header.innerHTML = `
-                <i data-lucide="file-cog" class="h-3.5 w-3.5 shrink-0 text-ink-faint"></i>
-                <span class="min-w-0 flex-1 truncate text-xs font-medium text-ink-subtle"></span>`;
-            header.querySelector('span')!.textContent =
-                group.location ?? group.base ?? 'No base preset';
-            list.appendChild(header);
-        }
-
-        group.folders.forEach(({ folder, label, depth }) => {
-            const isCurrent = folderKey(folder) === folderKey(current);
-            const li = document.createElement('li');
-            li.className = `group flex cursor-pointer items-center gap-3 rounded-lg py-1.5 pr-3 transition-colors hover:bg-surface-3 ${isCurrent ? 'bg-surface-2' : ''}`;
-            li.title = folder;
-            // Folders inside another folder of the list are indented below it
-            li.style.paddingLeft = `${(hasBases ? 36 : 12) + depth * 20}px`;
-            li.innerHTML = `
-                <i data-lucide="${isCurrent ? 'folder-open' : 'folder'}" class="h-4 w-4 shrink-0 ${isCurrent ? 'text-accent-ink' : 'text-ink-faint'}"></i>
-                <span class="min-w-0 flex-1 truncate text-[13px] ${isCurrent ? 'text-ink' : 'text-ink-muted'}"></span>`;
-            li.querySelector('span')!.textContent = label;
-
-            // Click to reuse folder
-            li.addEventListener('click', () => setPlayFolder(folder));
-
-            const deleteBtn = document.createElement('button');
-            deleteBtn.className =
-                'btn btn-sm btn-ghost btn-icon opacity-0 group-hover:opacity-100 hover:text-danger';
-            deleteBtn.title = 'Remove from recent';
-            deleteBtn.setAttribute('aria-label', 'Remove from recent');
-            deleteBtn.innerHTML = '<i data-lucide="x"></i>';
-            deleteBtn.addEventListener('click', (event) => {
-                event.stopPropagation(); // Prevent triggering the folder click event
-                removeRecentFolder(folder);
-            });
-            li.appendChild(deleteBtn);
-
-            list.appendChild(li);
-        });
-    });
-
-    (window as any).lucide?.createIcons();
-}
-
-function removeRecentFolder(folderPath: string) {
-    saveRecentFolders(removeRecent(getRecentFolders(), folderPath));
-}
-
-editConfigBtn.addEventListener('click', () => {
-    const folderPath = playFolderInput.value;
-
-    if (!folderPath) {
-        alert('Please select the content folder.');
-        return;
-    }
-
-    openConfigForFolder(folderPath);
-});
-
-// Shows the config page for a folder: from the Edit button, or from opening its config file
-async function openConfigForFolder(folderPath: string) {
-    // The config page keeps its edits while it is hidden, so only ask when it is showing
-    const isConfigPageShowing = !configPage.classList.contains('hidden');
-    if (isConfigPageShowing && !(await confirmDiscardChanges())) return;
-
-    editConfigBtn.disabled = true;
-    try {
-        const state = await window.api.getFolderState(folderPath);
-        setPlayFolder(folderPath);
-        configFolderStack = [folderPath];
-        updateConfigBackButton();
-        renderConfigPage(state);
-        addRecentFolder(folderPath, state.baseFile);
-        goToConfigPage();
-    } catch (err) {
-        const message =
-            err instanceof Error
-                ? err.message.replace(
-                      /^Error invoking remote method 'get-folder-state': Error: /,
-                      '',
-                  )
-                : String(err);
-        showErrorAlert(`Could not open config for this folder.\n\n${message}`);
-    } finally {
-        editConfigBtn.disabled = false;
-    }
-}
-
-window.api.onOpenFolder(openConfigForFolder);
-
-selectPlayFolderBtn.addEventListener('click', async () => {
-    selectPlayFolderBtn.disabled = true;
-
-    try {
-        const folder = await window.api.selectPlayFolder(playFolderInput.value.trim());
-
-        if (folder) {
-            setPlayFolder(folder);
-            addRecentFolder(folder);
-        }
-    } catch (err) {
-        showErrorAlert(err);
-    } finally {
-        selectPlayFolderBtn.disabled = false;
-    }
-});
-
-document
-    .getElementById('clear-play-folder-btn')!
-    .addEventListener('click', () => setPlayFolder(''));
-
-// Generates the preset(s) for the folder with the preset settings from the home page and shows
-// the report. Errors are shown here too.
+// Generates the preset(s) for the folder with the preset settings and shows the report. Errors
+// are shown here too.
 async function generatePreset(folderPath: string) {
     const enableBus = enableBusInput.value;
     const collapse = collapseInputsInput.value === '1';
@@ -397,16 +704,17 @@ async function generatePreset(folderPath: string) {
         const alertsList = document.getElementById('home-alerts-list')!;
         alertsList.innerHTML = ''; // Clear previous alerts
 
-        if (!reports || reports.length === 0) {
+        const playlists = reports.filter((report) => report.playlist);
+        if (playlists.length === 0) {
             showErrorAlert(
-                'No media files or `folder-player.vfp` config file found in this folder.',
+                'No playlist found in this folder. Open a folder of numbered media and create its preset, or one that has a `folder-player.vfp` config file.',
             );
             return;
         }
 
-        const folderText = reports.length === 1 ? 'folder' : 'folders';
+        const folderText = playlists.length === 1 ? 'folder' : 'folders';
         document.getElementById('preset-creation-summary')!.textContent =
-            `Created presets for ${reports.length} ${folderText}`;
+            `Created presets for ${playlists.length} ${folderText}`;
 
         const allAlerts = reports.flatMap((r) => r.alerts);
         const totalErrors = allAlerts.filter((a) => a.type === 'error').length;
@@ -427,7 +735,7 @@ async function generatePreset(folderPath: string) {
                 <div class="flex items-start justify-between gap-4">
                     <div class="min-w-0">
                       <h3 class="flex items-center gap-2 font-semibold"><i data-lucide="folder" class="h-4 w-4 shrink-0 text-ink-faint"></i><span class="truncate" title="${escapeHtml(report.folder)}">${escapeHtml(report.folder)}</span></h3>
-                      <p class="mt-0.5 truncate pl-6 text-xs text-ink-subtle" title="${escapeHtml(report.baseFile ?? 'Base preset not found')}">Base: ${escapeHtml(report.baseFile ?? 'Not found')}</p>
+                      ${report.playlist ? `<p class="mt-0.5 truncate pl-6 text-xs text-ink-subtle" title="${escapeHtml(report.baseFile ?? 'Base preset not found')}">Base: ${escapeHtml(report.baseFile ?? 'Not found')}</p>` : ''}
                     </div>
                     ${report.alerts && report.alerts.length > 0 ? '' : '<span class="chip chip-success shrink-0">No issues</span>'}
                 </div>
@@ -448,45 +756,7 @@ async function generatePreset(folderPath: string) {
     }
 }
 
-createPresetBtn.addEventListener('click', async () => {
-    const folderPath = playFolderInput.value;
-
-    if (!folderPath) {
-        alert('Please select the content folder.');
-        return;
-    }
-
-    addRecentFolder(folderPath);
-    createPresetBtn.disabled = true;
-    try {
-        await generatePreset(folderPath);
-    } finally {
-        createPresetBtn.disabled = false;
-    }
-});
-
-// ===== Config Page =====
-
-// Folders opened on the config page; the last one is shown. Subfolder playlists push onto it.
-let configFolderStack: string[] = [];
-const cancelConfigBtn = document.getElementById('cancel-config-btn') as HTMLButtonElement;
-
-function getConfigFolder() {
-    return configFolderStack[configFolderStack.length - 1] ?? playFolderInput.value;
-}
-
-function updateConfigBackButton() {
-    const label = configFolderStack.length > 1 ? 'Back to parent folder' : 'Back';
-    cancelConfigBtn.title = label;
-    cancelConfigBtn.setAttribute('aria-label', label);
-}
-
-async function showConfigFolder(folderPath: string) {
-    const state = await window.api.getFolderState(folderPath);
-    renderConfigPage(state);
-    updateConfigBackButton();
-}
-
+// ===== Editor buttons =====
 const discardChangesDialog = document.getElementById('discard-changes-dialog') as HTMLDialogElement;
 
 // True when nothing is unsaved or the user chooses to discard it; Escape keeps editing
@@ -504,56 +774,21 @@ function confirmDiscardChanges(): Promise<boolean> {
     });
 }
 
-cancelConfigBtn.addEventListener('click', async () => {
-    if (!(await confirmDiscardChanges())) return;
-
-    if (configFolderStack.length <= 1) {
-        configFolderStack = [];
-        goToHomePage();
-        return;
-    }
-    configFolderStack.pop();
-    try {
-        await showConfigFolder(getConfigFolder());
-    } catch (err) {
-        showErrorAlert(err);
-    }
-});
-
-document.addEventListener('open-config-folder', async (event) => {
-    const folderPath = (event as CustomEvent<string>).detail;
-    if (!(await confirmDiscardChanges())) return;
-
-    configFolderStack.push(folderPath);
-    try {
-        await showConfigFolder(folderPath);
-        document.querySelector('#config-page .overflow-y-auto')?.scrollTo(0, 0);
-    } catch (err) {
-        configFolderStack.pop();
-        showErrorAlert(err);
-    }
-});
-
-const saveConfigBtn = document.getElementById('save-config-btn') as HTMLButtonElement;
-const refreshConfigBtn = document.getElementById('refresh-config-btn') as HTMLButtonElement;
-const generatePresetBtn = document.getElementById('generate-preset-btn') as HTMLButtonElement;
 refreshConfigBtn.addEventListener('click', async () => {
-    const folderPath = getConfigFolder();
-
-    if (!folderPath) {
-        showErrorAlert('Content folder is not found.');
-        return;
-    }
+    if (!currentFolder) return;
     if (!(await confirmDiscardChanges())) return;
 
     refreshConfigBtn.disabled = true;
     try {
-        const state = await window.api.getFolderState(folderPath);
-        renderConfigPage(state);
+        await reloadCurrentFolder();
+        // The folders inside it and beside it may have changed too
+        tree.reload(currentFolder);
+        const parent = parentPath(currentFolder);
+        if (parent && isInside(parent, contentFolder)) tree.reload(parent);
     } catch (err) {
         showErrorAlert(err);
     } finally {
-        refreshConfigBtn.disabled = false;
+        refreshConfigBtn.disabled = !currentFolder;
     }
 });
 
@@ -565,7 +800,7 @@ async function saveConfig(folderPath: string) {
         await window.api.saveFolderConfig({ folderPath, config });
         showSuccessAlert('Config Saved');
         // Reload so the saved options, alerts and Save button state all reflect the file
-        renderConfigPage(await window.api.getFolderState(folderPath));
+        await reloadCurrentFolder();
         return true;
     } catch (err) {
         showErrorAlert(err);
@@ -575,30 +810,54 @@ async function saveConfig(folderPath: string) {
 }
 
 saveConfigBtn.addEventListener('click', async () => {
-    const folderPath = getConfigFolder();
-
-    if (!folderPath) {
-        showErrorAlert('Content folder is not found.');
-        return;
-    }
-    await saveConfig(folderPath);
+    if (!currentFolder) return;
+    await saveConfig(currentFolder);
 });
 
-// Saves unsaved edits first, so the preset is built from what the page shows
+// Saves unsaved edits first, so the preset is built from what the page shows. A folder with no
+// edits is not saved: building a container must not write a config file into it.
 generatePresetBtn.addEventListener('click', async () => {
-    const folderPath = getConfigFolder();
+    if (!currentFolder) return;
+    const folderPath = currentFolder;
 
-    if (!folderPath) {
-        showErrorAlert('Content folder is not found.');
-        return;
-    }
     generatePresetBtn.disabled = true;
     try {
-        if (!saveConfigBtn.disabled && !(await saveConfig(folderPath))) return;
+        if (hasUnsavedChanges() && !(await saveConfig(folderPath))) return;
         await generatePreset(folderPath);
+        // Creating the preset of a new folder gave it a config file, so it is a playlist now
+        if (folderKey(currentFolder) === folderKey(folderPath) && !currentView?.hasConfig) {
+            await reloadCurrentFolder().catch(() => {});
+        }
     } finally {
-        generatePresetBtn.disabled = false;
+        generatePresetBtn.disabled = !currentFolder;
     }
 });
 
+// ===== Start =====
+function init() {
+    enableBusInput.value = readStorage(STORAGE_KEYS.ENABLE_BUS) ?? 'A';
+    collapseInputsInput.value = readStorage(STORAGE_KEYS.COLLAPSE_INPUTS) ?? '0';
+    customParentFolderInput.value = readStorage(STORAGE_KEYS.CUSTOM_PARENT_FOLDER) ?? '';
+
+    const savedWidth = Number(readStorage(STORAGE_KEYS.SIDEBAR_WIDTH));
+    if (savedWidth > 0) setSidebarWidth(savedWidth);
+    setSidebarCollapsed(readStorage(STORAGE_KEYS.SIDEBAR_COLLAPSED) === '1');
+    setRecentCollapsed(readStorage(STORAGE_KEYS.RECENT_COLLAPSED) === '1');
+
+    const saved = readStorage(STORAGE_KEYS.PLAY_FOLDER) ?? recentFolders[0]?.folder ?? '';
+    renderRecentFolders();
+    void checkRecentReachability();
+
+    if (saved) setContentFolder(saved);
+    else showNoFolder();
+
+    // The app may have been started by opening a folder-player.vfp file; otherwise open the
+    // content folder it was left on
+    window.api.getLaunchFolder().then((launched) => {
+        const folder = launched ?? saved;
+        if (folder) void openFolder(folder);
+    });
+}
+
+hideEditorMessage();
 init();

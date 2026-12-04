@@ -437,6 +437,16 @@ export function writeConfig(folderPath: string, config: FolderConfig) {
     });
 }
 
+// The same check without blocking the main process, for walks over many folders
+export async function hasConfigFileAsync(folderPath: string) {
+    const exists = (name: string) =>
+        fs.promises.access(path.join(folderPath, name)).then(
+            () => true,
+            () => false,
+        );
+    return (await exists(CONFIG_FILE_NAME)) || (await exists(LEGACY_CONFIG_FILE_NAME));
+}
+
 // Records the file name of the preset just generated in the folder. Creates the config file when
 // the folder has none, and moves the items of a legacy folder-player.txt into it. Does nothing
 // when the .vfp file is there but can't be read: saving would replace the options in it, and the

@@ -1,6 +1,6 @@
 # Item options
 
-**Open Config** lists every playlist item with its type and options. Change them, then
+The playlist editor lists every playlist item with its type and options. Change them, then
 save: the options are stored in `folder-player.vfp` in the content folder and used the
 next time you create the vMix preset. Double-clicking a `folder-player.vfp` file opens its
 folder in the app. Older `folder-player.txt` files are converted to `folder-player.vfp` the

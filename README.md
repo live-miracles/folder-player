@@ -54,17 +54,17 @@ Put a `base.vmix` (your cameras, mics and outputs) in the folder or its parent. 
 
 ### 2. Review the playlist
 
-Open the folder in the app and click **Open Config**. Check the order and the report, and set each item's options: camera, mic, loop, volume, or slideshow time.
+Choose the folder with the **Browse** button at the top of the left sidebar. The folders inside it appear below, and a folder with a playlist opens in the editor on the right. Check the order and the report, and set each item's options: camera, mic, loop, volume, or slideshow time.
 
-![The config page in list view: every playlist item with its type and options](assets/folder-player-config-list.png)
+![The playlist editor in list view: every playlist item with its type and options](assets/folder-player-config-list.png)
 
 Switch to the preview view to see each item's media at a glance:
 
-![The config page in preview view: a card with a thumbnail for every playlist item](assets/folder-player-config-preview.png)
+![The playlist editor in preview view: a card with a thumbnail for every playlist item](assets/folder-player-config-preview.png)
 
 ### 3. Create the vMix preset
 
-Save, go back and click **Create vMix Preset**. The app writes `<folder name>.vmix` into the content folder and shows a report. Open that file in vMix and you're ready to play.
+Save and click **Create vMix Preset**. The app writes `<folder name>.vmix` into the content folder and shows a report. Open that file in vMix and you're ready to play.
 
 ![The report after creating the preset: one folder, no issues](assets/folder-player-report.png)
 

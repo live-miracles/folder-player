@@ -12,17 +12,20 @@ number them in the order they should play, and the app generates a vMix preset f
 
     ![The Film Night content folder in File Explorer: numbered images, videos, music and a photo folder, plus base.vmix, the generated Film Night.vmix, the config file and an unnumbered Notes.txt](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-explorer.png)
 
-2. Open the folder in the app and click **Open Config**. The config page lists every
-   playlist item with its type and options, with a report of any problems above the list.
+2. Choose the folder with the **Browse** button in the left sidebar (the folders you
+   open are kept under **Recent folders**). The playlist editor lists every playlist item
+   with its type and options, with a report of any problems above the list. If you choose
+   a folder that holds several playlists, they appear in the folder tree on the left; click
+   one to open it.
 
 3. Review the playlist. For each item you can turn the camera and microphone on or off (for
    example, to put the host on camera over a lower-third image), and set loop, volume or
    slideshow time (see [Item options](../2-content-folder/2-options.md)). Switch to the
    preview view to see each item's media at a glance.
 
-    ![The config page in preview view: a card with a thumbnail for every playlist item](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-config-preview.png)
+    ![The playlist editor in preview view: a card with a thumbnail for every playlist item](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-config-preview.png)
 
-4. Click **Save** (it's enabled once you change something), go back and click
+4. Click **Save** (it's enabled once you change something), then click
    **Create vMix Preset**. The app writes a `<folder name>.vmix` preset into the content
    folder, built from your base preset, and shows a report of any errors or warnings. If you
    rename the folder, the old preset moves to the Recycle Bin the next time you create the

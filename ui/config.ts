@@ -1,3 +1,4 @@
+import { hideEditorMessage, showEditorMessage } from './editor-message.js';
 import { escapeHtml, getAlertItemHtml, getReportSummaryHtml } from './utils.js';
 import type { Alert, FolderView, ItemOptions, PlaylistItem } from './types.js';
 export const FILE_TYPES = {
@@ -54,73 +55,32 @@ function getStoredConfigViewMode(): ConfigViewMode {
     return localStorage.getItem(CONFIG_VIEW_STORAGE_KEY) === 'list' ? 'list' : 'preview';
 }
 
-export function renderConfigPage(state: ConfigState) {
+// Shows a folder in the editor. title is what the header calls it.
+export function renderConfigPage(state: ConfigState, title: string) {
     currentConfigState = state;
     savedConfigJson = undefined;
-    renderConfigTitle(state.folder, state.baseFile);
-    document.getElementById('config-base')!.classList.toggle('hidden', !!state.isContainer);
+    renderConfigTitle(title, state.folder, state.baseFile, state.isContainer);
 
     renderFolderAlerts(state.alerts);
-    renderSubfolders(state);
 
     renderConfigContent();
 }
 
-function renderSubfolders(state: ConfigState) {
-    const panel = document.getElementById('config-subfolders')!;
-    const list = document.getElementById('config-subfolders-list')!;
-    const subfolders = state.subfolders ?? [];
-
-    panel.classList.toggle('hidden', subfolders.length === 0);
-    list.innerHTML = '';
-    if (subfolders.length === 0) return;
-
-    document.getElementById('config-subfolders-count')!.textContent = String(subfolders.length);
-    document.getElementById('config-subfolders-note')!.textContent = state.isContainer
-        ? 'This folder has no config of its own. Open one of the playlists below.'
-        : 'This folder has no config yet, but these subfolders do.';
-
-    for (const sub of subfolders) {
-        const li = document.createElement('li');
-        li.className =
-            'group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-surface-3';
-        li.title = sub.path;
-        li.tabIndex = 0;
-        li.setAttribute('role', 'button');
-
-        const chips = [];
-        if (sub.errors)
-            chips.push(
-                `<span class="chip chip-danger">${sub.errors} ${sub.errors === 1 ? 'error' : 'errors'}</span>`,
-            );
-        if (sub.warnings)
-            chips.push(
-                `<span class="chip chip-warning">${sub.warnings} ${sub.warnings === 1 ? 'warning' : 'warnings'}</span>`,
-            );
-        const status = chips.length
-            ? chips.join('')
-            : '<span class="chip chip-success">No issues</span>';
-        const name = sub.relative
-            .split(/[\\/]/)
-            .map(escapeHtml)
-            .join('<span class="mx-1.5 text-ink-faint">›</span>');
-        li.innerHTML = `
-            <i data-lucide="folder" class="h-4 w-4 shrink-0 text-ink-faint"></i>
-            <span class="min-w-0 flex-1 truncate text-[13px] text-ink">${name}</span>
-            <span class="flex shrink-0 items-center gap-1.5">${status}</span>
-            <i data-lucide="chevron-right" class="h-4 w-4 shrink-0 text-ink-faint group-hover:text-ink"></i>`;
-
-        const open = () =>
-            document.dispatchEvent(new CustomEvent('open-config-folder', { detail: sub.path }));
-        li.addEventListener('click', open);
-        li.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                open();
-            }
-        });
-        list.appendChild(li);
+// Empties the editor, for when there is no folder to show
+export function clearConfigPage() {
+    currentConfigState = null;
+    savedConfigJson = undefined;
+    isRendering = false;
+    configTable.innerHTML = '';
+    configPreviewView.innerHTML = '';
+    for (const element of [configListView, configPreviewScroll, configViewToggle]) {
+        element.classList.add('hidden');
     }
+    renderFolderAlerts([]);
+    document.getElementById('config-title')!.textContent = '';
+    document.getElementById('config-title')!.title = '';
+    document.getElementById('config-base')!.textContent = '';
+    updateSaveButton();
 }
 
 function renderConfigContent() {
@@ -132,8 +92,17 @@ function renderConfigContent() {
     const configMap = new Map(currentConfigState.config);
 
     updateConfigViewButtons();
-    // A grouping folder has no media of its own, so only the subfolder list is shown
+    // A container has no playlist of its own, so there is nothing to list
     const isContainer = !!currentConfigState.isContainer;
+    if (isContainer) {
+        showEditorMessage({
+            icon: 'folder-tree',
+            title: 'This folder groups playlists',
+            body: 'It has no playlist of its own. Open a playlist from the folders on the left, or use Create vMix Preset to build a preset for every playlist below this folder.',
+        });
+    } else {
+        hideEditorMessage();
+    }
     configViewToggle.classList.toggle('hidden', isContainer);
     configListView.classList.toggle('hidden', isContainer || configViewMode !== 'list');
     configPreviewScroll.classList.toggle('hidden', isContainer || configViewMode !== 'preview');
@@ -286,19 +255,18 @@ function getFileName(path: string) {
     return parts.slice(-1)[0];
 }
 
-function renderConfigTitle(folder: string, baseFile: string | null) {
-    const title = document.getElementById('config-title')!;
+function renderConfigTitle(
+    title: string,
+    folder: string,
+    baseFile: string | null,
+    isContainer: boolean,
+) {
+    const titleElement = document.getElementById('config-title')!;
     const base = document.getElementById('config-base')!;
-    const normalized = folder.replace(/\\/g, '/');
-    const lastSlashIndex = normalized.lastIndexOf('/');
-    const start = lastSlashIndex >= 0 ? folder.slice(0, lastSlashIndex + 1) : '';
-    const end = lastSlashIndex >= 0 ? folder.slice(lastSlashIndex + 1) : folder;
 
-    title.title = folder;
-    title.innerHTML = `<span class="flex min-w-0 max-w-full items-baseline" title="${escapeHtml(folder)}">
-        <span class="min-w-0 overflow-hidden font-normal text-ellipsis whitespace-nowrap text-ink-subtle">${escapeHtml(start)}</span>
-        <span class="shrink-0 whitespace-nowrap">${escapeHtml(end)}</span>
-    </span>`;
+    titleElement.textContent = title;
+    titleElement.title = folder;
+    base.classList.toggle('hidden', isContainer);
     base.title = baseFile ?? 'Base preset not found';
     base.textContent = `Base: ${baseFile ?? 'Not found'}`;
 }
@@ -532,6 +500,10 @@ export function hasUnsavedChanges() {
 }
 
 function updateSaveButton() {
+    if (!currentConfigState) {
+        saveConfigBtn.disabled = true;
+        return;
+    }
     // With no config file yet, Save creates it from the defaults even without edits
     const canCreate =
         !!currentConfigState && !currentConfigState.hasConfig && !currentConfigState.isContainer;

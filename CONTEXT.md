@@ -12,6 +12,18 @@ _Avoid_: index, sequence number, prefix
 The `folder-player.vfp` file in a content folder: JSON holding the item options for each key and the file name of the preset last generated there.
 _Avoid_: config text, settings file, options file
 
+**Content folder**:
+The folder opened in the app, which is the root of the sidebar tree and the entry kept in Recent folders. It is a container or a playlist. Opening a playlist makes the folder holding its base preset the content folder, when that is the playlist or its parent.
+_Avoid_: root, workspace, project
+
+**Playlist**:
+A folder that has a config file. A folder becomes one only when the user saves its config or creates its preset there: media named with a number does not make one. Folders inside a playlist are never playlists.
+_Avoid_: playlist folder
+
+**Container**:
+A folder that has no config file and groups playlists in its subfolders.
+_Avoid_: parent folder, group
+
 **Playlist item**:
 The files sharing one key that play as one vMix input, together with its overlay and layers.
 _Avoid_: entry, row, group
@@ -31,3 +43,11 @@ _Avoid_: template, base file
 **Item options**:
 The settings one key has in the config file: its file types, camera, microphone, loop, volume and seconds per slide.
 _Avoid_: config entry, option tokens, flags
+
+**Preset settings**:
+The enable bus, collapse inputs and custom parent folder applied whenever a preset is created. They belong to the app, not to a folder, and are not stored in the config file.
+_Avoid_: config, global options, home settings
+
+**Playlist editor**:
+The part of the window that shows the selected folder's playlist items and edits their item options.
+_Avoid_: config page, config view
