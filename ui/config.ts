@@ -2,6 +2,14 @@ import { hideEditorMessage, showEditorMessage } from "./editor-message.js";
 import { escapeHtml, getAlertItemHtml, getReportSummaryHtml } from "./utils.js";
 import type { Alert, FolderView, ItemOptions, PlaylistItem } from "./types.js";
 import {
+  applyEdits,
+  canSave,
+  isEdited,
+  type EditedConfig,
+  type OptionField,
+  type TypeTag,
+} from "./edited-config.js";
+import {
   readConfigViewMode,
   STORAGE_KEYS,
   writeText,
@@ -55,7 +63,7 @@ const saveConfigBtn = document.getElementById(
 
 // The edited config as first rendered after loading; Save is only enabled when the page differs.
 // Kept across list/preview switches so unsaved edits still count as changes.
-let savedConfigJson: string | undefined;
+let shownConfig: EditedConfig | undefined;
 let isRendering = false;
 
 let currentConfigState: ConfigState | null = null;
@@ -64,7 +72,7 @@ let configViewMode = readConfigViewMode(localStorage);
 // Shows a folder in the editor. title is what the header calls it.
 export function renderConfigPage(state: ConfigState, title: string) {
   currentConfigState = state;
-  savedConfigJson = undefined;
+  shownConfig = undefined;
   renderConfigTitle(title, state.folder, state.baseFile, state.isContainer);
 
   renderFolderAlerts(state.alerts);
@@ -75,7 +83,7 @@ export function renderConfigPage(state: ConfigState, title: string) {
 // Empties the editor, for when there is no folder to show
 export function clearConfigPage() {
   currentConfigState = null;
-  savedConfigJson = undefined;
+  shownConfig = undefined;
   isRendering = false;
   configTable.innerHTML = "";
   configPreviewView.innerHTML = "";
@@ -539,14 +547,14 @@ function getFileTypeHtml(type: string, key: string) {
 function finishRendering() {
   isRendering = false;
   // The first render after loading is the baseline; list/preview switches keep it
-  savedConfigJson ??= JSON.stringify(getEditedConfig());
+  shownConfig ??= getEditedConfig();
   updateSaveButton();
 }
 
 // Whether leaving or reloading the page would lose edits; an invalid value counts as an edit
 export function hasUnsavedChanges() {
-  if (savedConfigJson === undefined || isRendering) return false;
-  return JSON.stringify(getEditedConfig()) !== savedConfigJson;
+  if (shownConfig === undefined || isRendering) return false;
+  return isEdited(getEditedConfig(), shownConfig);
 }
 
 function updateSaveButton() {
@@ -554,14 +562,12 @@ function updateSaveButton() {
     saveConfigBtn.disabled = true;
     return;
   }
-  // With no config file yet, Save creates it from the defaults even without edits
-  const canCreate =
-    !!currentConfigState &&
-    !currentConfigState.hasConfig &&
-    !currentConfigState.isContainer;
   saveConfigBtn.disabled =
     isRendering ||
-    (!canCreate && JSON.stringify(getEditedConfig()) === savedConfigJson);
+    !canSave(
+      currentConfigState,
+      shownConfig === undefined || isEdited(getEditedConfig(), shownConfig),
+    );
 }
 
 document
@@ -571,44 +577,24 @@ document
   .getElementById("config-page")!
   .addEventListener("change", updateSaveButton);
 
-// The loaded item options with the page's inputs applied. The backend checks the values
-// and writes the config file, so this knows nothing about the file format.
-export function getEditedConfig(): [string, ItemOptions][] {
-  const config = new Map(
-    (currentConfigState?.config ?? []).map(
-      ([key, item]): [string, ItemOptions] => [
-        key,
-        { ...item, types: [...item.types] },
-      ],
-    ),
-  );
-
-  const typesByKey = new Map<string, string[]>();
+// The loaded item options with the page's fields applied
+export function getEditedConfig(): EditedConfig {
+  const typeTags: TypeTag[] = [];
   document.querySelectorAll<HTMLElement>(".config-type").forEach((elem) => {
     const { key, type } = elem.dataset;
-    if (!key || !type) return;
-    if (!typesByKey.has(key)) typesByKey.set(key, []);
-    typesByKey.get(key)!.push(type);
+    if (key && type) typeTags.push({ key, type });
   });
-  for (const [key, types] of typesByKey) {
-    const item = config.get(key);
-    if (item) item.types = types; // the folder's current types, as before
-  }
 
+  const fields: OptionField[] = [];
   document
     .querySelectorAll<HTMLInputElement>(".config-option")
     .forEach((input) => {
-      const item = config.get(input.dataset.key ?? "");
-      const name = input.dataset.name;
-      if (!item || !name) return;
-
-      if (name === "cam" || name === "mic" || name === "loop")
-        item[name] = input.checked;
-      else if (name === "%") item.volume = parseInt(input.value);
-      else if (name === "s") item.seconds = parseInt(input.value);
+      const { key, name } = input.dataset;
+      if (key && name)
+        fields.push({ key, name, checked: input.checked, value: input.value });
     });
 
-  return Array.from(config);
+  return applyEdits(currentConfigState?.config ?? [], typeTags, fields);
 }
 
 function setupCamMicLogic() {

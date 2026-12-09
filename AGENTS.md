@@ -30,7 +30,8 @@ only for a new module. Terms follow `GLOSSARY.md`.
   `FolderPlayerApi` in `ui/types.ts`.
 - `ui/app.ts` - the page: sidebar, Recent folders, opening folders, Save and
   Create preset. `ui/config.ts` is the playlist editor (list and preview
-  views). `tree.ts` is the sidebar folder tree. `paths.ts` and
+  views); its DOM-free rules (applying the page's edits, when Save is enabled)
+  are in `edited-config.ts`. `tree.ts` is the sidebar folder tree. `paths.ts` and
   `recent-folders.ts` hold the DOM-free path and Recent folders rules.
   `settings.ts` reads and checks everything the page keeps in localStorage.
   `editor-message.ts`, `theme.ts` and `utils.ts` are small UI helpers.
