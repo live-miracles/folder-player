@@ -9,6 +9,37 @@ tool folder.
   change. For a UI change, take stills at the default size and at the minimum
   window size (`--size 800x500`, see `minWidth` in `backend/main.ts`).
 
+## Code map
+
+Navigation only; correct an entry when a change makes it stale, and add one
+only for a new module. Terms follow `GLOSSARY.md`.
+
+- `backend/main.ts` - Electron main process: window, zoom, auto-update, the
+  folder a `.vfp` file was opened from. `window-state.ts` remembers the window's
+  display and position.
+- `backend/config-api.ts` - the IPC side of the editor: a folder's state and
+  view, subfolder listing for the tree, nested playlist alerts.
+- `backend/config-file.ts` - the only module that reads and writes the config
+  file (`folder-player.vfp`, and the legacy `folder-player.txt`).
+- `backend/file-manager.ts` - lists a folder's media and reads keys from file
+  names. `playlist.ts` combines the files sharing a key into playlist items
+  (input, overlay, layers).
+- `backend/base-preset.ts` - finds `base.vmix` and its `Cam` and `Mic` inputs.
+  `preset-generator.ts` writes the generated vMix preset.
+- `preload/preload.ts` - exposes `window.api` to the page; keep it in step with
+  `FolderPlayerApi` in `ui/types.ts`.
+- `ui/app.ts` - the page: sidebar, Recent folders, opening folders, Save and
+  Create preset. `ui/config.ts` is the playlist editor (list and preview
+  views). `tree.ts` is the sidebar folder tree. `paths.ts` and
+  `recent-folders.ts` hold the DOM-free path and Recent folders rules.
+  `editor-message.ts`, `theme.ts` and `utils.ts` are small UI helpers.
+- `docs/` - user documentation, indexed in `docs/README.md`.
+
+## Coding standards
+
+Read [CODING_STANDARDS.md](CODING_STANDARDS.md) before writing code, tests or
+docs.
+
 ## Before committing
 
 Run `npm test` (build and all tests) and make sure it passes before every
@@ -31,6 +62,13 @@ with a link to the compare view from the previous tag.
 
 Issues live in GitHub Issues for `live-miracles/folder-player` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
+### Triage labels
+
+The five default triage labels (`needs-triage`, `needs-info`,
+`ready-for-agent`, `ready-for-human`, `wontfix`). See
+`docs/agents/triage-labels.md`.
+
 ### Domain docs
 
-Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See
+`docs/agents/domain.md`.

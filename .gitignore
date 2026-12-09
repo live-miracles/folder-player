@@ -9,3 +9,4 @@ dist/
 release/
 __pycache__/
 dist-test/
+.claude/settings.local.json
