@@ -7,8 +7,8 @@ import test from "node:test";
 import {
   createPresetFileRecursively,
   getRewrittenFilePath,
-} from "../backend/preset-generator.js";
-import { writeConfigFile } from "./write-config.js";
+} from "./preset-generator.js";
+import { writeConfigFile } from "./write-config.test-helper.js";
 
 const noTrash = { trash: async () => {} };
 

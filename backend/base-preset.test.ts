@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { addInputs, findBasePreset } from "../backend/base-preset.js";
+import { addInputs, findBasePreset } from "./base-preset.js";
 
 test("findBasePreset searches the current and parent folders without crossing the filesystem root", () => {
   const rootPath = fs.mkdtempSync(

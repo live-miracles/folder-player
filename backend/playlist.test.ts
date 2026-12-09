@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  defaultItemOptions,
-  type ItemOptions,
-} from "../backend/config-file.js";
-import { buildPlaylist, type FolderFile } from "../backend/playlist.js";
+import { defaultItemOptions, type ItemOptions } from "./config-file.js";
+import { buildPlaylist, type FolderFile } from "./playlist.js";
 
 const file = (name: string, type: string): FolderFile => ({
   path: `C:\\content\\${name}`,

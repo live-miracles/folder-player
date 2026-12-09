@@ -9,7 +9,7 @@ import {
   removeRecentFolder,
   setRecentBase,
   setRecentLast,
-} from "../ui/recent-folders.js";
+} from "./recent-folders.js";
 
 test("normalizeFolderPath drops trailing separators but keeps a drive root", () => {
   assert.equal(

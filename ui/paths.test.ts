@@ -8,7 +8,7 @@ import {
   pathFromRoot,
   relativeTitle,
   shortLocation,
-} from "../ui/paths.js";
+} from "./paths.js";
 
 test("isInside is true for the folder itself and for folders below it, ignoring case", () => {
   assert.equal(isInside("E:\\Event", "e:\\event\\"), true);

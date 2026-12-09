@@ -10,7 +10,7 @@ import {
   getFolderFiles,
   getLeadingKeys,
   getLeadingNumbers,
-} from "../backend/file-manager.js";
+} from "./file-manager.js";
 
 test("getLeadingNumbers parses primary and secondary numeric prefixes", () => {
   assert.deepEqual(

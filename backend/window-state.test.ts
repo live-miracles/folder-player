@@ -11,7 +11,7 @@ import {
   toSavedDisplay,
   writeWindowState,
   type WindowState,
-} from "../backend/window-state.js";
+} from "./window-state.js";
 
 const rect = (x: number, y: number, width: number, height: number) => ({
   x,

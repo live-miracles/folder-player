@@ -11,7 +11,6 @@
       "**",
       "!**/dist",
       "!**/package-lock.json",
-      "!**/dist-test",
       "!**/release",
       "!**/*.min.js",
       "!**/*.min.css",

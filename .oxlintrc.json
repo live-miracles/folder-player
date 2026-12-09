@@ -19,7 +19,6 @@
   },
   "ignorePatterns": [
     "**/dist/**",
-    "dist-test/**",
     "release/**",
     "node_modules/**",
     "**/*.min.js"

@@ -12,7 +12,7 @@ import {
   parseLegacyConfig,
   readConfig,
   writeConfig,
-} from "../backend/config-file.js";
+} from "./config-file.js";
 
 const VFP = "folder-player.vfp";
 const TXT = "folder-player.txt";

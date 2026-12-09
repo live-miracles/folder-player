@@ -9,8 +9,8 @@ import {
   getFolderView,
   getNestedPlaylistAlerts,
   listSubfolders,
-} from "../backend/config-api.js";
-import { writeConfigFile } from "./write-config.js";
+} from "./config-api.js";
+import { writeConfigFile } from "./write-config.test-helper.js";
 
 test("getFolderState includes issue file names in file-specific alerts", () => {
   const folderPath = fs.mkdtempSync(
