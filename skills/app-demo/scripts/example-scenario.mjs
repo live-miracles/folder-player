@@ -1,7 +1,7 @@
 // Example scenario (vMix Folder Player README demo). Copy it to the scratchpad and adapt.
 // Run: <electron> record.mjs --app <repo>/dist/main.js --scenario this.mjs --out <dir>
 
-const DEMO = 'L:\\Film Night'; // demo folder mapped to a short drive letter with `subst`
+const DEMO = process.env.DEMO_DIR ?? 'L:\\Film Night'; // short drive letter mapped with `subst`
 
 import fs from 'fs';
 import path from 'path';
@@ -20,8 +20,9 @@ export default async function run(d) {
     d.record.start();
     await d.sleep(700); // a beat on the empty start screen
 
-    await d.click('#select-play-folder-btn', { wait: 1200 });
-    await d.click('#edit-config-btn', { wait: 1800 });
+    // Browse opens the folder in the sidebar and its playlist in the editor
+    await d.click('#select-play-folder-btn', { wait: 1500 });
+    await d.click('#config-list-view-btn', { wait: 900 });
     await d.shot('config-list');
 
     await d.click('#config-preview-view-btn', { wait: 300 });
@@ -43,8 +44,9 @@ export default async function run(d) {
     await d.shot('config-preview');
 
     await d.click('#save-config-btn', { wait: 1200 });
-    await d.click('#cancel-config-btn', { wait: 1200 });
-    await d.click('#create-preset-btn', { wait: 2200 });
+    await d.click('#generate-preset-btn', { wait: 300 });
+    await d.waitFor({ js: `document.getElementById('create-preset-alerts').open` });
+    await d.sleep(1900);
     await d.shot('report');
     await d.record.stop();
 
