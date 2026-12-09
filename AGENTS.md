@@ -32,6 +32,7 @@ only for a new module. Terms follow `GLOSSARY.md`.
   Create preset. `ui/config.ts` is the playlist editor (list and preview
   views). `tree.ts` is the sidebar folder tree. `paths.ts` and
   `recent-folders.ts` hold the DOM-free path and Recent folders rules.
+  `settings.ts` reads and checks everything the page keeps in localStorage.
   `editor-message.ts`, `theme.ts` and `utils.ts` are small UI helpers.
 - `docs/` - user documentation, indexed in `docs/README.md`.
 

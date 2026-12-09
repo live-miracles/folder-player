@@ -1,6 +1,12 @@
 import { hideEditorMessage, showEditorMessage } from "./editor-message.js";
 import { escapeHtml, getAlertItemHtml, getReportSummaryHtml } from "./utils.js";
 import type { Alert, FolderView, ItemOptions, PlaylistItem } from "./types.js";
+import {
+  readConfigViewMode,
+  STORAGE_KEYS,
+  writeText,
+  type ConfigViewMode,
+} from "./settings.js";
 export const FILE_TYPES = {
   IMAGE: "Image",
   VIDEO: "Video",
@@ -29,8 +35,6 @@ const OPTION_META: Record<string, { icon: string; label: string }> = {
 type FolderPreview = { paths: string[]; total: number };
 type ConfigState = FolderView;
 type ConfigFile = PlaylistItem["files"][number];
-type ConfigViewMode = "list" | "preview";
-const CONFIG_VIEW_STORAGE_KEY = "configViewMode";
 
 const configListView = document.getElementById("config-list-view")!;
 const configPreviewScroll = document.getElementById("config-preview-scroll")!;
@@ -55,13 +59,7 @@ let savedConfigJson: string | undefined;
 let isRendering = false;
 
 let currentConfigState: ConfigState | null = null;
-let configViewMode: ConfigViewMode = getStoredConfigViewMode();
-
-function getStoredConfigViewMode(): ConfigViewMode {
-  return localStorage.getItem(CONFIG_VIEW_STORAGE_KEY) === "list"
-    ? "list"
-    : "preview";
-}
+let configViewMode = readConfigViewMode(localStorage);
 
 // Shows a folder in the editor. title is what the header calls it.
 export function renderConfigPage(state: ConfigState, title: string) {
@@ -651,7 +649,7 @@ function setConfigViewMode(mode: ConfigViewMode) {
 
   if (currentConfigState) currentConfigState.config = getEditedConfig();
   configViewMode = mode;
-  localStorage.setItem(CONFIG_VIEW_STORAGE_KEY, mode);
+  writeText(localStorage, STORAGE_KEYS.CONFIG_VIEW_MODE, mode);
   renderConfigContent();
 }
 

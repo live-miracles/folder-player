@@ -32,6 +32,21 @@ import {
   relativeTitle,
 } from "./paths.js";
 import { FolderTree } from "./tree.js";
+import {
+  clampRecentHeight,
+  clampSidebarWidth,
+  readCollapsedGroups,
+  readExpandedFolders,
+  readFlag,
+  readPresetSettings,
+  readSize,
+  readText,
+  rememberExpanded,
+  STORAGE_KEYS,
+  toggleCollapsedGroup,
+  writeFlag,
+  writeText,
+} from "./settings.js";
 
 const RECENT_FOLDERS_LIMIT = 50;
 
@@ -123,65 +138,15 @@ const generatePresetBtn = document.getElementById(
   "generate-preset-btn",
 ) as HTMLButtonElement;
 
-// ===== Local Storage =====
-const STORAGE_KEYS = {
-  ENABLE_BUS: "enableBus",
-  COLLAPSE_INPUTS: "collapseInputs",
-  // The content folder, which is the root of the folder tree
-  PLAY_FOLDER: "playFolder",
-  CUSTOM_PARENT_FOLDER: "customParentFolder",
-  RECENT_FOLDERS: "recentFolders",
-  SIDEBAR_WIDTH: "sidebarWidth",
-  SIDEBAR_COLLAPSED: "sidebarCollapsed",
-  RECENT_COLLAPSED: "recentCollapsed",
-  RECENT_HEIGHT: "recentHeight",
-  RECENT_GROUPS_COLLAPSED: "recentGroupsCollapsed",
-  TREE_EXPANDED: "treeExpanded",
-};
-
-function readStorage(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Storage is full or unavailable: the setting is just not remembered
-  }
-}
-
-function readJson<T>(key: string, fallback: T): T {
-  try {
-    return JSON.parse(readStorage(key) ?? "") as T;
-  } catch {
-    return fallback;
-  }
-}
+const store = localStorage;
 
 // ===== Sidebar layout =====
-const SIDEBAR_MIN_WIDTH = 200;
-const SIDEBAR_MAX_WIDTH = 560;
 const SIDEBAR_KEY_STEP = 16;
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), Math.max(min, max));
-}
-
-// The editor needs room for its buttons, so the sidebar never takes more than the window less 400px
 function setSidebarWidth(width: number, remember = false) {
-  const clamped = clamp(
-    Math.round(width),
-    SIDEBAR_MIN_WIDTH,
-    Math.min(SIDEBAR_MAX_WIDTH, window.innerWidth - 400),
-  );
+  const clamped = clampSidebarWidth(width, window.innerWidth);
   sidebar.style.width = `${clamped}px`;
-  if (remember) writeStorage(STORAGE_KEYS.SIDEBAR_WIDTH, String(clamped));
-  return clamped;
+  if (remember) writeText(store, STORAGE_KEYS.SIDEBAR_WIDTH, String(clamped));
 }
 
 function setSidebarCollapsed(collapsed: boolean) {
@@ -189,7 +154,7 @@ function setSidebarCollapsed(collapsed: boolean) {
   const label = collapsed ? "Show sidebar (Ctrl+B)" : "Hide sidebar (Ctrl+B)";
   sidebarToggleBtn.title = label;
   sidebarToggleBtn.setAttribute("aria-label", label.replace(" (Ctrl+B)", ""));
-  writeStorage(STORAGE_KEYS.SIDEBAR_COLLAPSED, collapsed ? "1" : "0");
+  writeFlag(store, STORAGE_KEYS.SIDEBAR_COLLAPSED, collapsed);
 }
 
 sidebarToggleBtn.addEventListener("click", () =>
@@ -226,7 +191,8 @@ makeDraggable(
   sidebarResizer,
   (event) => setSidebarWidth(event.clientX),
   () =>
-    writeStorage(
+    writeText(
+      store,
       STORAGE_KEYS.SIDEBAR_WIDTH,
       String(Math.round(sidebar.offsetWidth)),
     ),
@@ -243,17 +209,12 @@ sidebarResizer.addEventListener("keydown", (event) => {
   setSidebarWidth(sidebar.offsetWidth + step, true);
 });
 
-const RECENT_MIN_HEIGHT = 90;
 const RECENT_KEY_STEP = 24;
 
 function setRecentHeight(height: number, remember = false) {
-  const clamped = clamp(
-    Math.round(height),
-    RECENT_MIN_HEIGHT,
-    sidebar.clientHeight - 300,
-  );
+  const clamped = clampRecentHeight(height, sidebar.clientHeight);
   recentSection.style.height = `${clamped}px`;
-  if (remember) writeStorage(STORAGE_KEYS.RECENT_HEIGHT, String(clamped));
+  if (remember) writeText(store, STORAGE_KEYS.RECENT_HEIGHT, String(clamped));
 }
 
 // A collapsed Recent folders list is only its heading
@@ -263,11 +224,11 @@ function setRecentCollapsed(collapsed: boolean) {
   recentSplitter.classList.toggle("is-hidden", collapsed);
   recentToggle.setAttribute("aria-expanded", String(!collapsed));
   recentToggle.querySelector("svg")?.classList.toggle("-rotate-90", collapsed);
-  writeStorage(STORAGE_KEYS.RECENT_COLLAPSED, collapsed ? "1" : "0");
+  writeFlag(store, STORAGE_KEYS.RECENT_COLLAPSED, collapsed);
   if (!collapsed) {
-    const saved = Number(readStorage(STORAGE_KEYS.RECENT_HEIGHT));
-    recentSection.style.height = saved > 0 ? `${saved}px` : "38%";
-    if (saved > 0) setRecentHeight(saved);
+    const saved = readSize(store, STORAGE_KEYS.RECENT_HEIGHT);
+    recentSection.style.height = saved ? `${saved}px` : "38%";
+    if (saved) setRecentHeight(saved);
   }
 }
 
@@ -282,7 +243,8 @@ makeDraggable(
     setRecentHeight(footerTop - event.clientY);
   },
   () =>
-    writeStorage(
+    writeText(
+      store,
       STORAGE_KEYS.RECENT_HEIGHT,
       String(Math.round(recentSection.offsetHeight)),
     ),
@@ -303,13 +265,18 @@ window.addEventListener("resize", () => setSidebarWidth(sidebar.offsetWidth));
 
 // ===== Preset settings =====
 enableBusInput.addEventListener("input", () => {
-  writeStorage(STORAGE_KEYS.ENABLE_BUS, enableBusInput.value);
+  writeText(store, STORAGE_KEYS.ENABLE_BUS, enableBusInput.value);
 });
 collapseInputsInput.addEventListener("input", () => {
-  writeStorage(STORAGE_KEYS.COLLAPSE_INPUTS, collapseInputsInput.value);
+  writeFlag(
+    store,
+    STORAGE_KEYS.COLLAPSE_INPUTS,
+    collapseInputsInput.value === "1",
+  );
 });
 customParentFolderInput.addEventListener("input", () => {
-  writeStorage(
+  writeText(
+    store,
     STORAGE_KEYS.CUSTOM_PARENT_FOLDER,
     customParentFolderInput.value,
   );
@@ -321,25 +288,21 @@ document
 
 // ===== Recent folders =====
 let recentFolders: RecentFolder[] = parseRecentFolders(
-  readStorage(STORAGE_KEYS.RECENT_FOLDERS),
+  readText(store, STORAGE_KEYS.RECENT_FOLDERS),
 );
 // Recent folders that could not be opened or reached, until they open again
 const unreachable = new Set<string>();
 
 function saveRecentFolders(folders: RecentFolder[]) {
   recentFolders = folders;
-  writeStorage(STORAGE_KEYS.RECENT_FOLDERS, JSON.stringify(folders));
+  writeText(store, STORAGE_KEYS.RECENT_FOLDERS, JSON.stringify(folders));
   renderRecentFolders();
 }
 
-function getCollapsedGroups() {
-  return new Set(readJson<string[]>(STORAGE_KEYS.RECENT_GROUPS_COLLAPSED, []));
-}
-
 function toggleGroup(key: string) {
-  const collapsed = getCollapsedGroups();
-  if (!collapsed.delete(key)) collapsed.add(key);
-  writeStorage(
+  const collapsed = toggleCollapsedGroup(readCollapsedGroups(store), key);
+  writeText(
+    store,
     STORAGE_KEYS.RECENT_GROUPS_COLLAPSED,
     JSON.stringify([...collapsed]),
   );
@@ -360,7 +323,7 @@ function renderRecentFolders() {
   }
 
   const current = folderKey(contentFolder);
-  const collapsedGroups = getCollapsedGroups();
+  const collapsedGroups = readCollapsedGroups(store);
 
   for (const group of groupRecentFolders(recentFolders)) {
     // A group of one is just its row; the header is for folders that share a base preset
@@ -504,30 +467,21 @@ const tree = new FolderTree(document.getElementById("folder-tree")!, {
 // The open folders of each content folder, so they are open again next time
 function saveExpandedFolders(paths: string[]) {
   if (!contentFolder) return;
-  const all = readJson<Record<string, string[]>>(
-    STORAGE_KEYS.TREE_EXPANDED,
-    {},
+  const all = rememberExpanded(
+    readExpandedFolders(store),
+    folderKey(contentFolder),
+    paths,
   );
-  const key = folderKey(contentFolder);
-  delete all[key]; // moves it last, so the oldest content folders are dropped first
-  if (paths.length > 0) all[key] = paths.slice(0, 300);
-  const keys = Object.keys(all);
-  for (const old of keys.slice(0, Math.max(0, keys.length - 30)))
-    delete all[old];
-  writeStorage(STORAGE_KEYS.TREE_EXPANDED, JSON.stringify(all));
+  writeText(store, STORAGE_KEYS.TREE_EXPANDED, JSON.stringify(all));
 }
 
 function getExpandedFolders(folder: string) {
-  return (
-    readJson<Record<string, string[]>>(STORAGE_KEYS.TREE_EXPANDED, {})[
-      folderKey(folder)
-    ] ?? []
-  );
+  return readExpandedFolders(store)[folderKey(folder)] ?? [];
 }
 
 function setContentFolder(folder: string, isPlaylist = false) {
   contentFolder = normalizeFolderPath(folder);
-  writeStorage(STORAGE_KEYS.PLAY_FOLDER, contentFolder);
+  writeText(store, STORAGE_KEYS.PLAY_FOLDER, contentFolder);
   tree.setRoot(contentFolder, isPlaylist);
   renderRecentFolders();
 }
@@ -922,18 +876,18 @@ generatePresetBtn.addEventListener("click", () => void saveAndGeneratePreset());
 
 // ===== Start =====
 function init() {
-  enableBusInput.value = readStorage(STORAGE_KEYS.ENABLE_BUS) ?? "A";
-  collapseInputsInput.value = readStorage(STORAGE_KEYS.COLLAPSE_INPUTS) ?? "0";
-  customParentFolderInput.value =
-    readStorage(STORAGE_KEYS.CUSTOM_PARENT_FOLDER) ?? "";
+  const preset = readPresetSettings(store);
+  enableBusInput.value = preset.enableBus;
+  collapseInputsInput.value = preset.collapseInputs ? "1" : "0";
+  customParentFolderInput.value = preset.customParentFolder;
 
-  const savedWidth = Number(readStorage(STORAGE_KEYS.SIDEBAR_WIDTH));
-  if (savedWidth > 0) setSidebarWidth(savedWidth);
-  setSidebarCollapsed(readStorage(STORAGE_KEYS.SIDEBAR_COLLAPSED) === "1");
-  setRecentCollapsed(readStorage(STORAGE_KEYS.RECENT_COLLAPSED) === "1");
+  const savedWidth = readSize(store, STORAGE_KEYS.SIDEBAR_WIDTH);
+  if (savedWidth) setSidebarWidth(savedWidth);
+  setSidebarCollapsed(readFlag(store, STORAGE_KEYS.SIDEBAR_COLLAPSED));
+  setRecentCollapsed(readFlag(store, STORAGE_KEYS.RECENT_COLLAPSED));
 
   const saved =
-    readStorage(STORAGE_KEYS.PLAY_FOLDER) ?? recentFolders[0]?.folder ?? "";
+    readText(store, STORAGE_KEYS.PLAY_FOLDER) ?? recentFolders[0]?.folder ?? "";
   renderRecentFolders();
   void checkRecentReachability();
 
