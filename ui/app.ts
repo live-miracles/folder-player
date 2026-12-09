@@ -423,7 +423,7 @@ function renderRecentFolders() {
                     ${showWhere ? '<span class="block truncate text-[11px] leading-4 text-ink-faint"></span>' : ""}
                 </span>`;
       const lines = row.querySelectorAll<HTMLElement>(".block");
-      lines[0]!.textContent = name;
+      lines[0].textContent = name;
       if (showWhere && lines[1]) lines[1].textContent = where;
 
       const open = () => void openRecent(entry);
@@ -855,7 +855,7 @@ function confirmDiscardChanges(): Promise<boolean> {
   });
 }
 
-refreshConfigBtn.addEventListener("click", async () => {
+async function refreshConfig() {
   if (!currentFolder) return;
   if (!(await confirmDiscardChanges())) return;
 
@@ -871,7 +871,9 @@ refreshConfigBtn.addEventListener("click", async () => {
   } finally {
     refreshConfigBtn.disabled = !currentFolder;
   }
-});
+}
+
+refreshConfigBtn.addEventListener("click", () => void refreshConfig());
 
 // Saves the edited config and reloads the page from the file. False when the save failed.
 async function saveConfig(folderPath: string) {
@@ -890,14 +892,13 @@ async function saveConfig(folderPath: string) {
   }
 }
 
-saveConfigBtn.addEventListener("click", async () => {
-  if (!currentFolder) return;
-  await saveConfig(currentFolder);
+saveConfigBtn.addEventListener("click", () => {
+  if (currentFolder) void saveConfig(currentFolder);
 });
 
 // Saves unsaved edits first, so the preset is built from what the page shows. A folder with no
 // edits is not saved: building a container must not write a config file into it.
-generatePresetBtn.addEventListener("click", async () => {
+async function saveAndGeneratePreset() {
   if (!currentFolder) return;
   const folderPath = currentFolder;
 
@@ -915,7 +916,9 @@ generatePresetBtn.addEventListener("click", async () => {
   } finally {
     generatePresetBtn.disabled = !currentFolder;
   }
-});
+}
+
+generatePresetBtn.addEventListener("click", () => void saveAndGeneratePreset());
 
 // ===== Start =====
 function init() {
@@ -939,7 +942,7 @@ function init() {
 
   // The app may have been started by opening a folder-player.vfp file; otherwise open the
   // content folder it was left on
-  window.api.getLaunchFolder().then((launched) => {
+  void window.api.getLaunchFolder().then((launched) => {
     const folder = launched ?? saved;
     if (folder) void openFolder(folder);
   });

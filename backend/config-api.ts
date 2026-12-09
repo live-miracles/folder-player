@@ -26,6 +26,7 @@ export function getFolderState(folderPath: string) {
     if (isFolderReadError(err)) {
       throw new Error(
         `Content folder is not found or cannot be opened: ${folderPath}`,
+        { cause: err },
       );
     }
     throw err;
@@ -195,7 +196,12 @@ export async function listSubfolders(
     entries = await fs.promises.readdir(folderPath, { withFileTypes: true });
   } catch (err) {
     if (isFolderReadError(err)) {
-      throw new Error(`Folder is not found or cannot be opened: ${folderPath}`);
+      throw new Error(
+        `Folder is not found or cannot be opened: ${folderPath}`,
+        {
+          cause: err,
+        },
+      );
     }
     throw err;
   }
@@ -211,7 +217,7 @@ export async function listSubfolders(
   let next = 0;
   const worker = async () => {
     while (next < folders.length) {
-      const folder = folders[next++]!;
+      const folder = folders[next++];
       result.push({
         ...folder,
         isPlaylist: await hasConfigFileAsync(folder.path),

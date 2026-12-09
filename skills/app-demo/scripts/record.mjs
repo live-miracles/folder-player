@@ -85,7 +85,7 @@ async function main() {
   if (args.url) {
     win = new BrowserWindow({ width: W, height: H, show: true });
     win.setMenuBarVisibility(false);
-    win.loadURL(args.url);
+    void win.loadURL(args.url);
   } else {
     while (!(win = BrowserWindow.getAllWindows()[0])) await sleep(100);
   }

@@ -151,22 +151,22 @@ function createWindow(): void {
   mainWindow.show();
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    void shell.openExternal(url);
     return { action: "deny" };
   });
 
-  mainWindow.loadFile(path.join(__dirname, "../ui/index.html"));
+  void mainWindow.loadFile(path.join(__dirname, "../ui/index.html"));
 
   setupZoom(mainWindow);
 }
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
   if (!hasInstanceLock) return;
 
   createWindow();
 
   autoUpdater.autoDownload = false;
-  autoUpdater.checkForUpdates();
+  void autoUpdater.checkForUpdates();
 
   autoUpdater.on("update-available", (info) => {
     mainWindow.webContents.send("update-available", info.version);
@@ -181,7 +181,7 @@ app.whenReady().then(() => {
   });
 });
 
-ipcMain.on("download-update", () => autoUpdater.downloadUpdate());
+ipcMain.on("download-update", () => void autoUpdater.downloadUpdate());
 ipcMain.on("install-update", () => autoUpdater.quitAndInstall());
 
 app.on("window-all-closed", () => {

@@ -100,10 +100,11 @@ npm run build         # Compile CSS, backend, preload and UI
 npm test              # Build, then run the Node test suite
 npm run format        # Format with Biome (the pre-commit hook formats staged files)
 npm run format:check  # Check formatting without changing files
+npm run lint          # Lint with oxlint (type-aware)
 npm run dist          # Build a local Windows installer into release/
 ```
 
-GitHub Actions runs `format:check` and the tests on every push and pull request.
+GitHub Actions runs `format:check`, `lint` and the tests on every push and pull request.
 
 ## Publishing
 

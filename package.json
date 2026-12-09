@@ -12,7 +12,8 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "test": "npm run build && tsc -p test && node --test \"dist-test/test/*.test.js\"",
-    "prepare": "husky"
+    "prepare": "husky",
+    "lint": "oxlint"
   },
   "repository": {
     "type": "git",
@@ -63,6 +64,8 @@
     "electronmon": "^2.0.4",
     "husky": "^9.1.7",
     "lint-staged": "^15.5.2",
+    "oxlint": "1.90.0",
+    "oxlint-tsgolint": "7.0.2005",
     "tailwindcss": "^4.2.1",
     "typescript": "^5.9.3"
   },

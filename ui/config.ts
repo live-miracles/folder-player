@@ -105,7 +105,7 @@ function renderConfigContent() {
 
   updateConfigViewButtons();
   // A container has no playlist of its own, so there is nothing to list
-  const isContainer = !!currentConfigState.isContainer;
+  const isContainer = currentConfigState.isContainer;
   if (isContainer) {
     showEditorMessage({
       icon: "folder-tree",
@@ -137,7 +137,7 @@ function renderConfigContent() {
   isRendering = true;
   updateSaveButton();
   if (configViewMode === "preview")
-    renderPreviewConfig(configMap).then(finishRendering);
+    void renderPreviewConfig(configMap).then(finishRendering);
   else {
     renderListConfig(configMap);
     finishRendering();
@@ -159,16 +159,16 @@ function renderListConfig(configMap: Map<string, ItemOptions>) {
     const rowClass = i++ > 0 ? "group-start" : "";
 
     const tab = '<span class="mr-2 ml-1 text-ink-faint">↳</span>';
-    files.forEach((file, i) => {
-      html += `<tr class="${i === 0 ? rowClass : ""} hover:bg-ink/[0.03]">`;
-      if (i === 0) {
+    files.forEach((file, fileIndex) => {
+      html += `<tr class="${fileIndex === 0 ? rowClass : ""} hover:bg-ink/[0.03]">`;
+      if (fileIndex === 0) {
         html += `<td rowspan="${files.length}" class="font-mono text-[13px] font-medium text-ink-subtle">${escapeHtml(key)}</td>`;
       }
       // Indent an overlay under its main file; a camera image's overlay has no file above it
       const isIndented = file.id === overlay?.id && files.length > 1;
       html += `<td class="break-words text-ink">${isIndented ? tab : ""}${escapeHtml(getFileName(file.path))}</td>`;
       html += `<td>${getFileTypeHtml(file.type, key)}</td>`;
-      if (i === 0)
+      if (fileIndex === 0)
         html += `<td rowspan="${files.length}"><div class="flex flex-wrap items-center gap-1.5">${optionsHtml}</div></td>`;
       html += `</tr>`;
     });
@@ -190,9 +190,7 @@ async function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
         files.map(async (file) => {
           if (file.type !== FILE_TYPES.FOLDER) return null;
           try {
-            return (await window.api.getFolderPreviewImages(
-              file.path,
-            )) as FolderPreview;
+            return await window.api.getFolderPreviewImages(file.path);
           } catch {
             return null;
           }
@@ -401,9 +399,13 @@ function setupVideoPreviewFrames() {
   );
 
   videos.forEach((video) => {
-    video.addEventListener("loadeddata", () => updateVideoPreviewFrame(video), {
-      once: true,
-    });
+    video.addEventListener(
+      "loadeddata",
+      () => void updateVideoPreviewFrame(video),
+      {
+        once: true,
+      },
+    );
   });
 }
 

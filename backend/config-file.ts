@@ -336,7 +336,7 @@ function alertOutOfRange(
 
 // The options of a key as words, for messages: `AudioFile Image cam 150%`
 export function formatItemOptions(item: ItemOptions) {
-  const words = [...TYPE_ORDER.filter((type) => item.types.includes(type))];
+  const words = TYPE_ORDER.filter((type) => item.types.includes(type));
   for (const flag of FLAGS) if (item[flag]) words.push(flag);
   if (item.volume !== VOLUME.default) words.push(`${item.volume}%`);
   if (item.seconds !== SECONDS.default) words.push(`${item.seconds}s`);

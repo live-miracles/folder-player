@@ -12,9 +12,10 @@ tool folder.
 ## Before committing
 
 Run `npm test` (build and all tests) and make sure it passes before every
-commit. The pre-commit hook formats staged files with Biome and refuses a file
-that has both staged and unstaged edits: stage it in full. CI also runs
-`npm run format:check`; if it fails, run `npm run format`.
+commit. The pre-commit hook formats staged files with Biome, lints staged
+TypeScript with oxlint, and refuses a file that has both staged and unstaged
+edits: stage it in full. CI also runs `npm run format:check` and
+`npm run lint`; if formatting fails, run `npm run format`.
 
 ## Releases
 
