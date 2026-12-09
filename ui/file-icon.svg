@@ -1,28 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-
-    <!-- Page -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 512 512"
+  width="512"
+  height="512"
+>
+  <!-- Page -->
+  <path
+    d="M112 24H336L416 104V472Q416 488 400 488H112Q96 488 96 472V40Q96 24 112 24Z"
+    fill="#ffffff"
+    stroke="#b3bcc6"
+    stroke-width="8"
+    stroke-linejoin="round"
+  />
+  <!-- Folded corner -->
+  <path
+    d="M336 24V88Q336 104 352 104H416Z"
+    fill="#e1e6eb"
+    stroke="#b3bcc6"
+    stroke-width="8"
+    stroke-linejoin="round"
+  />
+  <!-- App badge: the film-strip folder, centred on the page -->
+  <g transform="translate(256 256) scale(0.56) translate(-252.5 -256.5)">
     <path
-        d="M112 24H336L416 104V472Q416 488 400 488H112Q96 488 96 472V40Q96 24 112 24Z"
-        fill="#ffffff"
-        stroke="#b3bcc6"
-        stroke-width="8"
-        stroke-linejoin="round"
+      fill="#0b7a22"
+      d="M0 60a42 42 0 0 1 42-42h181a42 42 0 0 1 42 42v10h152a42 42 0 0 1 42 42v40H0Z"
     />
-    <!-- Folded corner -->
-    <path
-        d="M336 24V88Q336 104 352 104H416Z"
-        fill="#e1e6eb"
-        stroke="#b3bcc6"
-        stroke-width="8"
-        stroke-linejoin="round"
-    />
-    <!-- App badge: the film-strip folder, centred on the page -->
-    <g transform="translate(256 256) scale(0.56) translate(-252.5 -256.5)">
-  <path fill="#0b7a22" d="M0 60a42 42 0 0 1 42-42h181a42 42 0 0 1 42 42v10h152a42 42 0 0 1 42 42v40H0Z"/>
-  <g fill="#085c19"><rect x="115" y="113" width="52" height="19" rx="9.5"/><rect x="195" y="113" width="264" height="19" rx="9.5"/></g>
-  <path fill="#1a6dc0" d="M0 132h450a55 55 0 0 1 55 55v253a55 55 0 0 1-55 55H55a55 55 0 0 1-55-55Z"/>
-  <g fill="#12437f"><rect x="106" y="168" width="18" height="281" rx="9"/><rect x="389" y="168" width="18" height="281" rx="9"/></g>
-  <g fill="#e8eef3"><rect x="35" y="168" width="44" height="44" rx="9"/><rect x="35" y="246" width="44" height="44" rx="9"/><rect x="35" y="326" width="44" height="44" rx="9"/><rect x="35" y="405" width="44" height="44" rx="9"/><rect x="432" y="168" width="44" height="44" rx="9"/><rect x="432" y="246" width="44" height="44" rx="9"/><rect x="432" y="326" width="44" height="44" rx="9"/><rect x="432" y="405" width="44" height="44" rx="9"/></g>
-  <path d="M222 247v124l86-62Z" fill="#ff8b00" stroke="#ff8b00" stroke-width="20" stroke-linejoin="round"/>
+    <g fill="#085c19">
+      <rect x="115" y="113" width="52" height="19" rx="9.5" />
+      <rect x="195" y="113" width="264" height="19" rx="9.5" />
     </g>
+    <path
+      fill="#1a6dc0"
+      d="M0 132h450a55 55 0 0 1 55 55v253a55 55 0 0 1-55 55H55a55 55 0 0 1-55-55Z"
+    />
+    <g fill="#12437f">
+      <rect x="106" y="168" width="18" height="281" rx="9" />
+      <rect x="389" y="168" width="18" height="281" rx="9" />
+    </g>
+    <g fill="#e8eef3">
+      <rect x="35" y="168" width="44" height="44" rx="9" />
+      <rect x="35" y="246" width="44" height="44" rx="9" />
+      <rect x="35" y="326" width="44" height="44" rx="9" />
+      <rect x="35" y="405" width="44" height="44" rx="9" />
+      <rect x="432" y="168" width="44" height="44" rx="9" />
+      <rect x="432" y="246" width="44" height="44" rx="9" />
+      <rect x="432" y="326" width="44" height="44" rx="9" />
+      <rect x="432" y="405" width="44" height="44" rx="9" />
+    </g>
+    <path
+      d="M222 247v124l86-62Z"
+      fill="#ff8b00"
+      stroke="#ff8b00"
+      stroke-width="20"
+      stroke-linejoin="round"
+    />
+  </g>
 </svg>

@@ -1,8 +1,8 @@
 {
-    "extends": "../backend/tsconfig.json",
-    "compilerOptions": {
-        "rootDir": "..",
-        "outDir": "../dist-test"
-    },
-    "include": ["./**/*.ts"]
+  "extends": "../backend/tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "outDir": "../dist-test"
+  },
+  "include": ["./**/*.ts"]
 }

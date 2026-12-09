@@ -1,41 +1,47 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer } from "electron";
 
 // Keep in step with FolderPlayerApi in ui/types.ts
-contextBridge.exposeInMainWorld('api', {
-    onUpdateAvailable: (cb: (version: string) => void) =>
-        ipcRenderer.on('update-available', (_, version) => cb(version)),
-    onUpdateProgress: (cb: (progress: number) => void) =>
-        ipcRenderer.on('update-progress', (_, p) => cb(p)),
-    onUpdateReady: (cb: () => void) => ipcRenderer.on('update-ready', cb),
-    downloadUpdate: () => ipcRenderer.send('download-update'),
-    installUpdate: () => ipcRenderer.send('install-update'),
+contextBridge.exposeInMainWorld("api", {
+  onUpdateAvailable: (cb: (version: string) => void) =>
+    ipcRenderer.on("update-available", (_, version) => cb(version)),
+  onUpdateProgress: (cb: (progress: number) => void) =>
+    ipcRenderer.on("update-progress", (_, p) => cb(p)),
+  onUpdateReady: (cb: () => void) => ipcRenderer.on("update-ready", cb),
+  downloadUpdate: () => ipcRenderer.send("download-update"),
+  installUpdate: () => ipcRenderer.send("install-update"),
 
-    selectPlayFolder: (currentFolder?: string) =>
-        ipcRenderer.invoke('select-play-folder', currentFolder),
-    createPreset: (
-        folderPath: string,
-        enableBus: string,
-        collapse: boolean,
-        customParentFolder: string,
-    ) =>
-        ipcRenderer.invoke('create-preset', {
-            folderPath,
-            enableBus,
-            collapse,
-            customParentFolder,
-        }),
-    getLaunchFolder: () => ipcRenderer.invoke('get-launch-folder'),
-    onOpenFolder: (cb: (folder: string) => void) =>
-        ipcRenderer.on('open-folder', (_, folder) => cb(folder)),
-    getFolderPreviewImages: (folderPath: string) =>
-        ipcRenderer.invoke('get-folder-preview-images', folderPath),
-    getFolderState: (folderPath: string) => ipcRenderer.invoke('get-folder-state', folderPath),
-    listSubfolders: (folderPath: string) => ipcRenderer.invoke('list-subfolders', folderPath),
-    folderExists: (folderPath: string) => ipcRenderer.invoke('folder-exists', folderPath),
-    saveFolderConfig: (data: { folderPath: string; config: [string, unknown][] }) =>
-        ipcRenderer.invoke('save-folder-config', data),
-    zoomIn: () => ipcRenderer.send('zoom-in'),
-    zoomOut: () => ipcRenderer.send('zoom-out'),
-    zoomReset: () => ipcRenderer.send('zoom-reset'),
-    onChange: (cb: (z: number) => void) => ipcRenderer.on('zoom-changed', (_, z) => cb(z)),
+  selectPlayFolder: (currentFolder?: string) =>
+    ipcRenderer.invoke("select-play-folder", currentFolder),
+  createPreset: (
+    folderPath: string,
+    enableBus: string,
+    collapse: boolean,
+    customParentFolder: string,
+  ) =>
+    ipcRenderer.invoke("create-preset", {
+      folderPath,
+      enableBus,
+      collapse,
+      customParentFolder,
+    }),
+  getLaunchFolder: () => ipcRenderer.invoke("get-launch-folder"),
+  onOpenFolder: (cb: (folder: string) => void) =>
+    ipcRenderer.on("open-folder", (_, folder) => cb(folder)),
+  getFolderPreviewImages: (folderPath: string) =>
+    ipcRenderer.invoke("get-folder-preview-images", folderPath),
+  getFolderState: (folderPath: string) =>
+    ipcRenderer.invoke("get-folder-state", folderPath),
+  listSubfolders: (folderPath: string) =>
+    ipcRenderer.invoke("list-subfolders", folderPath),
+  folderExists: (folderPath: string) =>
+    ipcRenderer.invoke("folder-exists", folderPath),
+  saveFolderConfig: (data: {
+    folderPath: string;
+    config: [string, unknown][];
+  }) => ipcRenderer.invoke("save-folder-config", data),
+  zoomIn: () => ipcRenderer.send("zoom-in"),
+  zoomOut: () => ipcRenderer.send("zoom-out"),
+  zoomReset: () => ipcRenderer.send("zoom-reset"),
+  onChange: (cb: (z: number) => void) =>
+    ipcRenderer.on("zoom-changed", (_, z) => cb(z)),
 });

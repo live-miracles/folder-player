@@ -10,7 +10,7 @@ number them in the order they should play, and the app generates a vMix preset f
    (see [Numbering files](../2-content-folder/1-numbering.md)). Put a `base.vmix` with your
    cameras, mics and outputs in the folder or its parent (see [Base vMix preset](2-base-preset.md)).
 
-    ![The Film Night content folder in File Explorer: numbered images, videos, music and a photo folder, plus base.vmix, the generated Film Night.vmix, the config file and an unnumbered Notes.txt](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-explorer.png)
+   ![The Film Night content folder in File Explorer: numbered images, videos, music and a photo folder, plus base.vmix, the generated Film Night.vmix, the config file and an unnumbered Notes.txt](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-explorer.png)
 
 2. Choose the folder with the **Browse** button in the left sidebar (the folders you
    open are kept under **Recent folders**). The playlist editor lists every playlist item
@@ -23,7 +23,7 @@ number them in the order they should play, and the app generates a vMix preset f
    slideshow time (see [Item options](../2-content-folder/2-options.md)). Switch to the
    preview view to see each item's media at a glance.
 
-    ![The playlist editor in preview view: a card with a thumbnail for every playlist item](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-config-preview.png)
+   ![The playlist editor in preview view: a card with a thumbnail for every playlist item](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-config-preview.png)
 
 4. Click **Save** (it's enabled once you change something), then click
    **Create vMix Preset**. The app writes a `<folder name>.vmix` preset into the content
@@ -31,11 +31,11 @@ number them in the order they should play, and the app generates a vMix preset f
    rename the folder, the old preset moves to the Recycle Bin the next time you create the
    preset.
 
-    ![The report after creating the preset: one folder, no issues](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-report.png)
+   ![The report after creating the preset: one folder, no issues](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-report.png)
 
 5. Open that preset in vMix.
 
-    ![The generated Film Night preset open in vMix, with the playlist inputs after the Cam and Mic inputs from the base preset](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-vmix.png)
+   ![The generated Film Night preset open in vMix, with the playlist inputs after the Cam and Mic inputs from the base preset](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-vmix.png)
 
 ## Supported inputs
 

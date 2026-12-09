@@ -1,118 +1,128 @@
-import fs from 'fs';
-import path from 'path';
+import fs from "fs";
+import path from "path";
 
 export const FILE_TYPES = {
-    IMAGE: 'Image',
-    VIDEO: 'Video',
-    AUDIO: 'AudioFile',
-    FOLDER: 'Photos',
-    POWERPOINT: 'PowerPoint',
+  IMAGE: "Image",
+  VIDEO: "Video",
+  AUDIO: "AudioFile",
+  FOLDER: "Photos",
+  POWERPOINT: "PowerPoint",
 };
 
 export function getLeadingNumbers(text: string) {
-    const match = text.match(/^(\d+)(?:_(\d+))?/);
-    if (!match) return [-1, -1];
+  const match = text.match(/^(\d+)(?:_(\d+))?/);
+  if (!match) return [-1, -1];
 
-    const first = Number(match[1]);
-    const second = match[2] !== undefined ? Number(match[2]) : -1;
+  const first = Number(match[1]);
+  const second = match[2] !== undefined ? Number(match[2]) : -1;
 
-    return [first, second];
+  return [first, second];
 }
 
 export function getLeadingKeys(text: string) {
-    const match = text.match(/^[\d_+]+/);
-    if (!match) return [''];
+  const match = text.match(/^[\d_+]+/);
+  if (!match) return [""];
 
-    const keys = match[0]
-        .split('+')
-        .map((key) => getLeadingNumbers(key))
-        .filter(([first]) => first !== -1)
-        .map(([first, second]) => `${String(first)}${second !== -1 ? `_${String(second)}` : ''}`);
+  const keys = match[0]
+    .split("+")
+    .map((key) => getLeadingNumbers(key))
+    .filter(([first]) => first !== -1)
+    .map(
+      ([first, second]) =>
+        `${String(first)}${second !== -1 ? `_${String(second)}` : ""}`,
+    );
 
-    return keys.length > 0 ? keys : [''];
+  return keys.length > 0 ? keys : [""];
 }
 
 export function compareFiles(a: string, b: string) {
-    const [a1, a2] = getLeadingNumbers(a);
-    const [b1, b2] = getLeadingNumbers(b);
-    if (a1 === -1 && b1 === -1) return 0;
-    if (a1 === -1) return 1;
-    if (b1 === -1) return -1;
-    if (a1 !== b1) return a1 - b1;
-    if (a2 !== b2) return a2 - b2;
-    return a.localeCompare(b);
+  const [a1, a2] = getLeadingNumbers(a);
+  const [b1, b2] = getLeadingNumbers(b);
+  if (a1 === -1 && b1 === -1) return 0;
+  if (a1 === -1) return 1;
+  if (b1 === -1) return -1;
+  if (a1 !== b1) return a1 - b1;
+  if (a2 !== b2) return a2 - b2;
+  return a.localeCompare(b);
 }
 
 function getFileType(filePath: string) {
-    const IMAGE_EXT = ['.jpg', '.png', '.jpeg'];
-    const POWERPOINT_EXT = ['.pptx'];
-    const VIDEO_EXT = [
-        '.mp4',
-        '.mov',
-        '.m4p',
-        '.m4v',
-        '.mkv',
-        '.avi',
-        '.wmv',
-        '.mpg',
-        '.mpeg',
-        '.ts',
-        '.m2ts',
-        '.mts',
-    ];
-    const AUDIO_EXT = ['.mp3', '.wav', '.m4a', '.aac', '.wma', '.flac', '.ogg'];
+  const IMAGE_EXT = [".jpg", ".png", ".jpeg"];
+  const POWERPOINT_EXT = [".pptx"];
+  const VIDEO_EXT = [
+    ".mp4",
+    ".mov",
+    ".m4p",
+    ".m4v",
+    ".mkv",
+    ".avi",
+    ".wmv",
+    ".mpg",
+    ".mpeg",
+    ".ts",
+    ".m2ts",
+    ".mts",
+  ];
+  const AUDIO_EXT = [".mp3", ".wav", ".m4a", ".aac", ".wma", ".flac", ".ogg"];
 
-    const stat = fs.statSync(filePath);
+  const stat = fs.statSync(filePath);
 
-    if (stat.isDirectory()) return FILE_TYPES.FOLDER;
-    const ext = path.extname(filePath).toLowerCase();
+  if (stat.isDirectory()) return FILE_TYPES.FOLDER;
+  const ext = path.extname(filePath).toLowerCase();
 
-    if (IMAGE_EXT.includes(ext)) return FILE_TYPES.IMAGE;
-    if (POWERPOINT_EXT.includes(ext)) return FILE_TYPES.POWERPOINT;
-    if (VIDEO_EXT.includes(ext)) return FILE_TYPES.VIDEO;
-    if (AUDIO_EXT.includes(ext)) return FILE_TYPES.AUDIO;
+  if (IMAGE_EXT.includes(ext)) return FILE_TYPES.IMAGE;
+  if (POWERPOINT_EXT.includes(ext)) return FILE_TYPES.POWERPOINT;
+  if (VIDEO_EXT.includes(ext)) return FILE_TYPES.VIDEO;
+  if (AUDIO_EXT.includes(ext)) return FILE_TYPES.AUDIO;
 
-    return null;
+  return null;
 }
 
 function addFile(
-    fileMap: Map<string, { path: string; type: string; id: string }[]>,
-    key: string,
-    file: { path: string; type: string; id: string },
+  fileMap: Map<string, { path: string; type: string; id: string }[]>,
+  key: string,
+  file: { path: string; type: string; id: string },
 ) {
-    if (!fileMap.has(key)) fileMap.set(key, []);
-    fileMap.get(key)!.push(file);
+  if (!fileMap.has(key)) fileMap.set(key, []);
+  fileMap.get(key)!.push(file);
 }
 
 export function getFolderFiles(folderPath: string) {
-    const fileNames = fs.readdirSync(folderPath, 'utf8');
+  const fileNames = fs.readdirSync(folderPath, "utf8");
 
-    fileNames.sort(compareFiles);
+  fileNames.sort(compareFiles);
 
-    const fileMap = new Map<string, { path: string; type: string; id: string }[]>();
-    for (const name of fileNames) {
-        const fullPath = path.join(folderPath, name);
-        const type = getFileType(fullPath);
+  const fileMap = new Map<
+    string,
+    { path: string; type: string; id: string }[]
+  >();
+  for (const name of fileNames) {
+    const fullPath = path.join(folderPath, name);
+    const type = getFileType(fullPath);
 
-        if (!type) continue;
+    if (!type) continue;
 
-        for (const key of getLeadingKeys(name)) {
-            if (key === '') continue;
-            addFile(fileMap, key, { path: fullPath, type: type, id: crypto.randomUUID() });
-        }
+    for (const key of getLeadingKeys(name)) {
+      if (key === "") continue;
+      addFile(fileMap, key, {
+        path: fullPath,
+        type: type,
+        id: crypto.randomUUID(),
+      });
     }
+  }
 
-    return fileMap;
+  return fileMap;
 }
 
 export function getFolderPreviewImages(folderPath: string) {
-    const fileNames = fs.readdirSync(folderPath, 'utf8').sort(compareFiles);
-    const imagePaths = fileNames
-        .map((name) => path.join(folderPath, name))
-        .filter((filePath) => getFileType(filePath) === FILE_TYPES.IMAGE);
+  const fileNames = fs.readdirSync(folderPath, "utf8").sort(compareFiles);
+  const imagePaths = fileNames
+    .map((name) => path.join(folderPath, name))
+    .filter((filePath) => getFileType(filePath) === FILE_TYPES.IMAGE);
 
-    return {
-        paths: imagePaths.slice(0, 4),
-        total: imagePaths.length,
-    };
+  return {
+    paths: imagePaths.slice(0, 4),
+    total: imagePaths.length,
+  };
 }

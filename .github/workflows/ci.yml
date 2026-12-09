@@ -1,28 +1,28 @@
 name: CI
 
 on:
-    push:
-    pull_request:
+  push:
+  pull_request:
 
 jobs:
-    checks:
-        runs-on: windows-latest
+  checks:
+    runs-on: windows-latest
 
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
 
-            - name: Setup Node
-              uses: actions/setup-node@v5
-              with:
-                  node-version: 26
-                  cache: npm
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
 
-            - name: Install dependencies
-              run: npm ci
+      - name: Install dependencies
+        run: npm ci
 
-            - name: Check format
-              run: npm run format:check
+      - name: Check format
+        run: npm run format:check
 
-            - name: Run tests
-              run: npm test
+      - name: Run tests
+        run: npm test

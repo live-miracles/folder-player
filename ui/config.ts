@@ -1,47 +1,53 @@
-import { hideEditorMessage, showEditorMessage } from './editor-message.js';
-import { escapeHtml, getAlertItemHtml, getReportSummaryHtml } from './utils.js';
-import type { Alert, FolderView, ItemOptions, PlaylistItem } from './types.js';
+import { hideEditorMessage, showEditorMessage } from "./editor-message.js";
+import { escapeHtml, getAlertItemHtml, getReportSummaryHtml } from "./utils.js";
+import type { Alert, FolderView, ItemOptions, PlaylistItem } from "./types.js";
 export const FILE_TYPES = {
-    IMAGE: 'Image',
-    VIDEO: 'Video',
-    AUDIO: 'AudioFile',
-    FOLDER: 'Photos',
-    POWERPOINT: 'PowerPoint',
+  IMAGE: "Image",
+  VIDEO: "Video",
+  AUDIO: "AudioFile",
+  FOLDER: "Photos",
+  POWERPOINT: "PowerPoint",
 };
-const ALERT = { ERROR: 'error', WARNING: 'warning' };
+const ALERT = { ERROR: "error", WARNING: "warning" };
 const VIDEO_PREVIEW_FIRST_FALLBACK_SECONDS = 2;
 const VIDEO_PREVIEW_SECOND_FALLBACK_SECONDS = 5;
 const BLACK_FRAME_LUMA_THRESHOLD = 18;
 const BLACK_FRAME_RATIO_THRESHOLD = 0.96;
 const TYPE_META: Record<string, { tag: string; label: string }> = {
-    Video: { tag: 'tag-video', label: 'Video' },
-    AudioFile: { tag: 'tag-audio', label: 'Audio' },
-    Image: { tag: 'tag-image', label: 'Image' },
-    Photos: { tag: 'tag-photos', label: 'Photos' },
-    PowerPoint: { tag: 'tag-ppt', label: 'PowerPoint' },
+  Video: { tag: "tag-video", label: "Video" },
+  AudioFile: { tag: "tag-audio", label: "Audio" },
+  Image: { tag: "tag-image", label: "Image" },
+  Photos: { tag: "tag-photos", label: "Photos" },
+  PowerPoint: { tag: "tag-ppt", label: "PowerPoint" },
 };
 const OPTION_META: Record<string, { icon: string; label: string }> = {
-    cam: { icon: 'video', label: 'Camera' },
-    mic: { icon: 'mic', label: 'Microphone' },
-    loop: { icon: 'repeat', label: 'Loop' },
+  cam: { icon: "video", label: "Camera" },
+  mic: { icon: "mic", label: "Microphone" },
+  loop: { icon: "repeat", label: "Loop" },
 };
 
 type FolderPreview = { paths: string[]; total: number };
 type ConfigState = FolderView;
-type ConfigFile = PlaylistItem['files'][number];
-type ConfigViewMode = 'list' | 'preview';
-const CONFIG_VIEW_STORAGE_KEY = 'configViewMode';
+type ConfigFile = PlaylistItem["files"][number];
+type ConfigViewMode = "list" | "preview";
+const CONFIG_VIEW_STORAGE_KEY = "configViewMode";
 
-const configListView = document.getElementById('config-list-view')!;
-const configPreviewScroll = document.getElementById('config-preview-scroll')!;
-const configPreviewView = document.getElementById('config-preview-view')!;
-const configListViewBtn = document.getElementById('config-list-view-btn') as HTMLButtonElement;
-const configPreviewViewBtn = document.getElementById(
-    'config-preview-view-btn',
+const configListView = document.getElementById("config-list-view")!;
+const configPreviewScroll = document.getElementById("config-preview-scroll")!;
+const configPreviewView = document.getElementById("config-preview-view")!;
+const configListViewBtn = document.getElementById(
+  "config-list-view-btn",
 ) as HTMLButtonElement;
-const configViewToggle = document.getElementById('config-view-toggle')!;
-const configTable = document.getElementById('config-table') as HTMLTableSectionElement;
-const saveConfigBtn = document.getElementById('save-config-btn') as HTMLButtonElement;
+const configPreviewViewBtn = document.getElementById(
+  "config-preview-view-btn",
+) as HTMLButtonElement;
+const configViewToggle = document.getElementById("config-view-toggle")!;
+const configTable = document.getElementById(
+  "config-table",
+) as HTMLTableSectionElement;
+const saveConfigBtn = document.getElementById(
+  "save-config-btn",
+) as HTMLButtonElement;
 
 // The edited config as first rendered after loading; Save is only enabled when the page differs.
 // Kept across list/preview switches so unsaved edits still count as changes.
@@ -52,428 +58,472 @@ let currentConfigState: ConfigState | null = null;
 let configViewMode: ConfigViewMode = getStoredConfigViewMode();
 
 function getStoredConfigViewMode(): ConfigViewMode {
-    return localStorage.getItem(CONFIG_VIEW_STORAGE_KEY) === 'list' ? 'list' : 'preview';
+  return localStorage.getItem(CONFIG_VIEW_STORAGE_KEY) === "list"
+    ? "list"
+    : "preview";
 }
 
 // Shows a folder in the editor. title is what the header calls it.
 export function renderConfigPage(state: ConfigState, title: string) {
-    currentConfigState = state;
-    savedConfigJson = undefined;
-    renderConfigTitle(title, state.folder, state.baseFile, state.isContainer);
+  currentConfigState = state;
+  savedConfigJson = undefined;
+  renderConfigTitle(title, state.folder, state.baseFile, state.isContainer);
 
-    renderFolderAlerts(state.alerts);
+  renderFolderAlerts(state.alerts);
 
-    renderConfigContent();
+  renderConfigContent();
 }
 
 // Empties the editor, for when there is no folder to show
 export function clearConfigPage() {
-    currentConfigState = null;
-    savedConfigJson = undefined;
-    isRendering = false;
-    configTable.innerHTML = '';
-    configPreviewView.innerHTML = '';
-    for (const element of [configListView, configPreviewScroll, configViewToggle]) {
-        element.classList.add('hidden');
-    }
-    renderFolderAlerts([]);
-    document.getElementById('config-title')!.textContent = '';
-    document.getElementById('config-title')!.title = '';
-    document.getElementById('config-base')!.textContent = '';
-    updateSaveButton();
+  currentConfigState = null;
+  savedConfigJson = undefined;
+  isRendering = false;
+  configTable.innerHTML = "";
+  configPreviewView.innerHTML = "";
+  for (const element of [
+    configListView,
+    configPreviewScroll,
+    configViewToggle,
+  ]) {
+    element.classList.add("hidden");
+  }
+  renderFolderAlerts([]);
+  document.getElementById("config-title")!.textContent = "";
+  document.getElementById("config-title")!.title = "";
+  document.getElementById("config-base")!.textContent = "";
+  updateSaveButton();
 }
 
 function renderConfigContent() {
-    if (!currentConfigState) return;
+  if (!currentConfigState) return;
 
-    configTable.innerHTML = '';
-    configPreviewView.innerHTML = '';
+  configTable.innerHTML = "";
+  configPreviewView.innerHTML = "";
 
-    const configMap = new Map(currentConfigState.config);
+  const configMap = new Map(currentConfigState.config);
 
-    updateConfigViewButtons();
-    // A container has no playlist of its own, so there is nothing to list
-    const isContainer = !!currentConfigState.isContainer;
-    if (isContainer) {
-        showEditorMessage({
-            icon: 'folder-tree',
-            title: 'This folder groups playlists',
-            body: 'It has no playlist of its own. Open a playlist from the folders on the left, or use Create vMix Preset to build a preset for every playlist below this folder.',
-        });
-    } else {
-        hideEditorMessage();
-    }
-    configViewToggle.classList.toggle('hidden', isContainer);
-    configListView.classList.toggle('hidden', isContainer || configViewMode !== 'list');
-    configPreviewScroll.classList.toggle('hidden', isContainer || configViewMode !== 'preview');
-    configPreviewScroll.classList.toggle('block', !isContainer && configViewMode === 'preview');
-    // List view keeps a readable max width; the block grid uses the full width
-    const configAlerts = document.getElementById('config-alerts')!;
-    for (const cls of ['mx-auto', 'w-full', 'max-w-300']) {
-        configAlerts.classList.toggle(cls, configViewMode === 'list');
-    }
+  updateConfigViewButtons();
+  // A container has no playlist of its own, so there is nothing to list
+  const isContainer = !!currentConfigState.isContainer;
+  if (isContainer) {
+    showEditorMessage({
+      icon: "folder-tree",
+      title: "This folder groups playlists",
+      body: "It has no playlist of its own. Open a playlist from the folders on the left, or use Create vMix Preset to build a preset for every playlist below this folder.",
+    });
+  } else {
+    hideEditorMessage();
+  }
+  configViewToggle.classList.toggle("hidden", isContainer);
+  configListView.classList.toggle(
+    "hidden",
+    isContainer || configViewMode !== "list",
+  );
+  configPreviewScroll.classList.toggle(
+    "hidden",
+    isContainer || configViewMode !== "preview",
+  );
+  configPreviewScroll.classList.toggle(
+    "block",
+    !isContainer && configViewMode === "preview",
+  );
+  // List view keeps a readable max width; the block grid uses the full width
+  const configAlerts = document.getElementById("config-alerts")!;
+  for (const cls of ["mx-auto", "w-full", "max-w-300"]) {
+    configAlerts.classList.toggle(cls, configViewMode === "list");
+  }
 
-    isRendering = true;
-    updateSaveButton();
-    if (configViewMode === 'preview') renderPreviewConfig(configMap).then(finishRendering);
-    else {
-        renderListConfig(configMap);
-        finishRendering();
-    }
+  isRendering = true;
+  updateSaveButton();
+  if (configViewMode === "preview")
+    renderPreviewConfig(configMap).then(finishRendering);
+  else {
+    renderListConfig(configMap);
+    finishRendering();
+  }
 
-    setupCamMicLogic();
-    setupVideoPreviewFrames();
-    renderDynamicIcons();
+  setupCamMicLogic();
+  setupVideoPreviewFrames();
+  renderDynamicIcons();
 }
 
 function renderListConfig(configMap: Map<string, ItemOptions>) {
-    let html = '';
+  let html = "";
 
-    let i = 0;
-    for (const { key, files, overlay } of currentConfigState!.items) {
-        const types = files.map((f) => f.type);
-        const optionsHtml = getOptionsHtml(key, types, configMap.get(key)!);
+  let i = 0;
+  for (const { key, files, overlay } of currentConfigState!.items) {
+    const types = files.map((f) => f.type);
+    const optionsHtml = getOptionsHtml(key, types, configMap.get(key)!);
 
-        const rowClass = i++ > 0 ? 'group-start' : '';
+    const rowClass = i++ > 0 ? "group-start" : "";
 
-        const tab = '<span class="mr-2 ml-1 text-ink-faint">↳</span>';
-        files.forEach((file, i) => {
-            html += `<tr class="${i === 0 ? rowClass : ''} hover:bg-ink/[0.03]">`;
-            if (i === 0) {
-                html += `<td rowspan="${files.length}" class="font-mono text-[13px] font-medium text-ink-subtle">${escapeHtml(key)}</td>`;
-            }
-            // Indent an overlay under its main file; a camera image's overlay has no file above it
-            const isIndented = file.id === overlay?.id && files.length > 1;
-            html += `<td class="break-words text-ink">${isIndented ? tab : ''}${escapeHtml(getFileName(file.path))}</td>`;
-            html += `<td>${getFileTypeHtml(file.type, key)}</td>`;
-            if (i === 0)
-                html += `<td rowspan="${files.length}"><div class="flex flex-wrap items-center gap-1.5">${optionsHtml}</div></td>`;
-            html += `</tr>`;
-        });
-    }
+    const tab = '<span class="mr-2 ml-1 text-ink-faint">↳</span>';
+    files.forEach((file, i) => {
+      html += `<tr class="${i === 0 ? rowClass : ""} hover:bg-ink/[0.03]">`;
+      if (i === 0) {
+        html += `<td rowspan="${files.length}" class="font-mono text-[13px] font-medium text-ink-subtle">${escapeHtml(key)}</td>`;
+      }
+      // Indent an overlay under its main file; a camera image's overlay has no file above it
+      const isIndented = file.id === overlay?.id && files.length > 1;
+      html += `<td class="break-words text-ink">${isIndented ? tab : ""}${escapeHtml(getFileName(file.path))}</td>`;
+      html += `<td>${getFileTypeHtml(file.type, key)}</td>`;
+      if (i === 0)
+        html += `<td rowspan="${files.length}"><div class="flex flex-wrap items-center gap-1.5">${optionsHtml}</div></td>`;
+      html += `</tr>`;
+    });
+  }
 
-    configTable.innerHTML = html;
+  configTable.innerHTML = html;
 }
 
 async function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
-    const sections = await Promise.all(
-        currentConfigState!.items.map(async ({ key, files, cameraOnTop }) => {
-            const types = files.map((f) => f.type);
-            const item = configMap.get(key)!;
-            const optionsHtml = getOptionsHtml(key, types, item);
-            const previewFiles = getPreviewFiles(files);
-            const hasCameraBackground = item.cam;
+  const sections = await Promise.all(
+    currentConfigState!.items.map(async ({ key, files, cameraOnTop }) => {
+      const types = files.map((f) => f.type);
+      const item = configMap.get(key)!;
+      const optionsHtml = getOptionsHtml(key, types, item);
+      const previewFiles = getPreviewFiles(files);
+      const hasCameraBackground = item.cam;
 
-            const folderPreviews = await Promise.all(
-                files.map(async (file) => {
-                    if (file.type !== FILE_TYPES.FOLDER) return null;
-                    try {
-                        return (await window.api.getFolderPreviewImages(
-                            file.path,
-                        )) as FolderPreview;
-                    } catch {
-                        return null;
-                    }
-                }),
-            );
+      const folderPreviews = await Promise.all(
+        files.map(async (file) => {
+          if (file.type !== FILE_TYPES.FOLDER) return null;
+          try {
+            return (await window.api.getFolderPreviewImages(
+              file.path,
+            )) as FolderPreview;
+          } catch {
+            return null;
+          }
+        }),
+      );
 
-            // Like a vMix input tile: a title bar (number and name) coloured by the first file's
-            // type, the thumbnail, then the option buttons underneath.
-            return `<section data-camera-on-top="${cameraOnTop}" class="panel flex flex-col overflow-hidden text-left">
-                <div class="tile-bar ${TYPE_META[files[0]?.type]?.tag ?? ''}">
+      // Like a vMix input tile: a title bar (number and name) coloured by the first file's
+      // type, the thumbnail, then the option buttons underneath.
+      return `<section data-camera-on-top="${cameraOnTop}" class="panel flex flex-col overflow-hidden text-left">
+                <div class="tile-bar ${TYPE_META[files[0]?.type]?.tag ?? ""}">
                     <span class="tile-num" title="Input ${escapeHtml(key)}">${escapeHtml(key)}</span>
                     <div class="min-w-0 flex-1 space-y-1">
-                        ${files.map((file) => getPreviewFileHeaderHtml(file, key)).join('')}
+                        ${files.map((file) => getPreviewFileHeaderHtml(file, key)).join("")}
                     </div>
                 </div>
-                <div class="mt-auto grid ${previewFiles.length > 1 ? 'grid-cols-2 gap-px' : 'grid-cols-1'} bg-line">
+                <div class="mt-auto grid ${previewFiles.length > 1 ? "grid-cols-2 gap-px" : "grid-cols-1"} bg-line">
                     ${previewFiles
-                        .map((file) =>
-                            getPreviewPaneHtml(
-                                file,
-                                hasCameraBackground,
-                                cameraOnTop,
-                                folderPreviews[files.indexOf(file)],
-                            ),
-                        )
-                        .join('')}
+                      .map((file) =>
+                        getPreviewPaneHtml(
+                          file,
+                          hasCameraBackground,
+                          cameraOnTop,
+                          folderPreviews[files.indexOf(file)],
+                        ),
+                      )
+                      .join("")}
                 </div>
                 <div class="flex min-h-11 items-center justify-end gap-1.5 overflow-x-auto border-t border-line px-3 py-2">${optionsHtml}</div>
             </section>`;
-        }),
-    );
+    }),
+  );
 
-    configPreviewView.innerHTML = sections.join('');
-    setupCamMicLogic();
-    setupVideoPreviewFrames();
-    renderDynamicIcons();
+  configPreviewView.innerHTML = sections.join("");
+  setupCamMicLogic();
+  setupVideoPreviewFrames();
+  renderDynamicIcons();
 }
 
 function getOptionsHtml(key: string, types: string[], item: ItemOptions) {
-    let optionsHtml = '';
+  let optionsHtml = "";
 
-    optionsHtml += getBoolOptionHtml('cam', String(item.cam), key);
-    optionsHtml += getBoolOptionHtml('mic', String(item.mic), key);
+  optionsHtml += getBoolOptionHtml("cam", String(item.cam), key);
+  optionsHtml += getBoolOptionHtml("mic", String(item.mic), key);
 
-    if (types.includes(FILE_TYPES.AUDIO) || types.includes(FILE_TYPES.VIDEO)) {
-        optionsHtml += getBoolOptionHtml('loop', String(item.loop), key);
-        optionsHtml += getNumberOptionHtml('%', numberText(item.volume), key, 0, 1000);
-    }
-    if (types.includes(FILE_TYPES.FOLDER) || types.includes(FILE_TYPES.POWERPOINT)) {
-        optionsHtml += getNumberOptionHtml('s', numberText(item.seconds), key, 1, 1000);
-    }
+  if (types.includes(FILE_TYPES.AUDIO) || types.includes(FILE_TYPES.VIDEO)) {
+    optionsHtml += getBoolOptionHtml("loop", String(item.loop), key);
+    optionsHtml += getNumberOptionHtml(
+      "%",
+      numberText(item.volume),
+      key,
+      0,
+      1000,
+    );
+  }
+  if (
+    types.includes(FILE_TYPES.FOLDER) ||
+    types.includes(FILE_TYPES.POWERPOINT)
+  ) {
+    optionsHtml += getNumberOptionHtml(
+      "s",
+      numberText(item.seconds),
+      key,
+      1,
+      1000,
+    );
+  }
 
-    return optionsHtml;
+  return optionsHtml;
 }
 
 // An emptied number field is kept as NaN until saved, so it renders empty again
 function numberText(value: number) {
-    return Number.isNaN(value) ? '' : String(value);
+  return Number.isNaN(value) ? "" : String(value);
 }
 
 function renderFolderAlerts(alerts: Alert[]) {
-    const errorNum = alerts.filter((a) => a.type === ALERT.ERROR).length;
-    const warningNum = alerts.filter((a) => a.type === ALERT.WARNING).length;
+  const errorNum = alerts.filter((a) => a.type === ALERT.ERROR).length;
+  const warningNum = alerts.filter((a) => a.type === ALERT.WARNING).length;
 
-    const configReportSummary = document.getElementById('config-report-summary')!;
-    const alertsListElement = document.getElementById('config-alerts-list')!;
-    const configAlertsElement = document.getElementById('config-alerts')!;
+  const configReportSummary = document.getElementById("config-report-summary")!;
+  const alertsListElement = document.getElementById("config-alerts-list")!;
+  const configAlertsElement = document.getElementById("config-alerts")!;
 
-    if (errorNum === 0 && warningNum === 0) {
-        configAlertsElement.classList.add('hidden');
-        configReportSummary.innerHTML = '';
-        alertsListElement.innerHTML = ''; // Clear any previous alerts
-    } else {
-        configAlertsElement.classList.remove('hidden');
-        configReportSummary.innerHTML = getReportSummaryHtml(errorNum, warningNum);
-        alertsListElement.innerHTML = alerts.map(getAlertItemHtml).join('');
-    }
+  if (errorNum === 0 && warningNum === 0) {
+    configAlertsElement.classList.add("hidden");
+    configReportSummary.innerHTML = "";
+    alertsListElement.innerHTML = ""; // Clear any previous alerts
+  } else {
+    configAlertsElement.classList.remove("hidden");
+    configReportSummary.innerHTML = getReportSummaryHtml(errorNum, warningNum);
+    alertsListElement.innerHTML = alerts.map(getAlertItemHtml).join("");
+  }
 }
 
 function getFileName(path: string) {
-    const parts = path.replace(/\\/g, '/').split('/').filter(Boolean);
-    return parts.slice(-1)[0];
+  const parts = path.replace(/\\/g, "/").split("/").filter(Boolean);
+  return parts.slice(-1)[0];
 }
 
 function renderConfigTitle(
-    title: string,
-    folder: string,
-    baseFile: string | null,
-    isContainer: boolean,
+  title: string,
+  folder: string,
+  baseFile: string | null,
+  isContainer: boolean,
 ) {
-    const titleElement = document.getElementById('config-title')!;
-    const base = document.getElementById('config-base')!;
+  const titleElement = document.getElementById("config-title")!;
+  const base = document.getElementById("config-base")!;
 
-    titleElement.textContent = title;
-    titleElement.title = folder;
-    base.classList.toggle('hidden', isContainer);
-    base.title = baseFile ?? 'Base preset not found';
-    base.textContent = `Base: ${baseFile ?? 'Not found'}`;
+  titleElement.textContent = title;
+  titleElement.title = folder;
+  base.classList.toggle("hidden", isContainer);
+  base.title = baseFile ?? "Base preset not found";
+  base.textContent = `Base: ${baseFile ?? "Not found"}`;
 }
 
 function getFileUrl(path: string) {
-    const encodedPath = path
-        .replace(/\\/g, '/')
-        .split('/')
-        .map(encodeURIComponent)
-        .join('/')
-        .replace(/^([A-Za-z])%3A/, '$1:');
+  const encodedPath = path
+    .replace(/\\/g, "/")
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/")
+    .replace(/^([A-Za-z])%3A/, "$1:");
 
-    return `file:///${encodedPath}`;
+  return `file:///${encodedPath}`;
 }
 
 function getPreviewFileHeaderHtml(file: ConfigFile, key: string) {
-    const name = getFileName(file.path);
+  const name = getFileName(file.path);
 
-    return `<div class="flex min-w-0 items-center gap-2 text-[13px] font-medium">
+  return `<div class="flex min-w-0 items-center gap-2 text-[13px] font-medium">
         ${getFileTypeIconHtml(file.type, key)}
         <span class="truncate" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
     </div>`;
 }
 
 function getFileTypeIconHtml(type: string, key: string) {
-    const meta = TYPE_META[type];
+  const meta = TYPE_META[type];
 
-    return `<span class="${key ? 'config-type' : ''} tile-icon shrink-0" data-key="${key}" data-type="${type}" title="${meta?.label ?? type}" aria-label="${meta?.label ?? type}">
+  return `<span class="${key ? "config-type" : ""} tile-icon shrink-0" data-key="${key}" data-type="${type}" title="${meta?.label ?? type}" aria-label="${meta?.label ?? type}">
         <i data-lucide="${getPreviewIcon(type)}"></i>
     </span>`;
 }
 
 function getPreviewPaneHtml(
-    file: ConfigFile,
-    hasCameraBackground: boolean,
-    cameraOnTop: boolean,
-    folderPreview?: FolderPreview | null,
+  file: ConfigFile,
+  hasCameraBackground: boolean,
+  cameraOnTop: boolean,
+  folderPreview?: FolderPreview | null,
 ) {
-    const src = escapeHtml(getFileUrl(file.path));
-    const name = escapeHtml(getFileName(file.path));
-    const previewBackgroundClass = hasCameraBackground
-        ? cameraOnTop
-            ? 'config-camera-preview-overlay'
-            : 'config-camera-preview-bg'
-        : 'bg-black';
+  const src = escapeHtml(getFileUrl(file.path));
+  const name = escapeHtml(getFileName(file.path));
+  const previewBackgroundClass = hasCameraBackground
+    ? cameraOnTop
+      ? "config-camera-preview-overlay"
+      : "config-camera-preview-bg"
+    : "bg-black";
 
-    if (file.type === FILE_TYPES.IMAGE) {
-        return `<div class="config-preview-media-pane aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
+  if (file.type === FILE_TYPES.IMAGE) {
+    return `<div class="config-preview-media-pane aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
             <img src="${src}" alt="${name}" class="max-h-full max-w-full object-contain" loading="lazy" />
         </div>`;
-    }
+  }
 
-    if (file.type === FILE_TYPES.VIDEO) {
-        return `<div class="config-preview-media-pane aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
+  if (file.type === FILE_TYPES.VIDEO) {
+    return `<div class="config-preview-media-pane aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
             <video src="${src}" class="config-preview-video max-h-full max-w-full object-contain" muted preload="metadata" playsinline></video>
         </div>`;
-    }
+  }
 
-    if (file.type === FILE_TYPES.FOLDER && folderPreview?.paths.length) {
-        const remaining = folderPreview.total - folderPreview.paths.length;
-        return `<div class="grid aspect-video grid-cols-2 grid-rows-2 ${previewBackgroundClass}">
+  if (file.type === FILE_TYPES.FOLDER && folderPreview?.paths.length) {
+    const remaining = folderPreview.total - folderPreview.paths.length;
+    return `<div class="grid aspect-video grid-cols-2 grid-rows-2 ${previewBackgroundClass}">
             ${Array.from({ length: 4 }, (_, index) => {
-                const imagePath = folderPreview.paths[index];
-                if (!imagePath) return '<div></div>';
+              const imagePath = folderPreview.paths[index];
+              if (!imagePath) return "<div></div>";
 
-                return `<div class="relative min-h-0 overflow-hidden">
+              return `<div class="relative min-h-0 overflow-hidden">
                     <img src="${escapeHtml(getFileUrl(imagePath))}" alt="" class="h-full w-full object-cover" loading="lazy" />
-                    ${index === 3 && remaining > 0 ? `<div class="absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-semibold text-white">+${remaining}</div>` : ''}
+                    ${index === 3 && remaining > 0 ? `<div class="absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-semibold text-white">+${remaining}</div>` : ""}
                 </div>`;
-            }).join('')}
+            }).join("")}
         </div>`;
-    }
+  }
 
-    return `<div class="aspect-video flex flex-col items-center justify-center gap-2 bg-surface-2 p-3 text-ink-faint">
+  return `<div class="aspect-video flex flex-col items-center justify-center gap-2 bg-surface-2 p-3 text-ink-faint">
         <i data-lucide="${getPreviewIcon(file.type)}" class="h-10 w-10 stroke-[1.5]"></i>
         <span class="max-w-full truncate text-xs">${name}</span>
     </div>`;
 }
 
 function getPreviewFiles(files: ConfigFile[]) {
-    const hasVisual = files.some(
-        (file) =>
-            file.type === FILE_TYPES.IMAGE ||
-            file.type === FILE_TYPES.FOLDER ||
-            file.type === FILE_TYPES.POWERPOINT,
-    );
+  const hasVisual = files.some(
+    (file) =>
+      file.type === FILE_TYPES.IMAGE ||
+      file.type === FILE_TYPES.FOLDER ||
+      file.type === FILE_TYPES.POWERPOINT,
+  );
 
-    if (!hasVisual) return files;
-    return files.filter((file) => file.type !== FILE_TYPES.AUDIO);
+  if (!hasVisual) return files;
+  return files.filter((file) => file.type !== FILE_TYPES.AUDIO);
 }
 
 function setupVideoPreviewFrames() {
-    const videos = configPreviewView.querySelectorAll<HTMLVideoElement>('.config-preview-video');
+  const videos = configPreviewView.querySelectorAll<HTMLVideoElement>(
+    ".config-preview-video",
+  );
 
-    videos.forEach((video) => {
-        video.addEventListener('loadeddata', () => updateVideoPreviewFrame(video), { once: true });
+  videos.forEach((video) => {
+    video.addEventListener("loadeddata", () => updateVideoPreviewFrame(video), {
+      once: true,
     });
+  });
 }
 
 async function updateVideoPreviewFrame(video: HTMLVideoElement) {
-    try {
-        video.pause();
-        if (!isVideoFrameBlack(video)) return;
+  try {
+    video.pause();
+    if (!isVideoFrameBlack(video)) return;
 
-        if (
-            !Number.isFinite(video.duration) ||
-            video.duration <= VIDEO_PREVIEW_FIRST_FALLBACK_SECONDS
-        ) {
-            return;
-        }
-
-        const firstFrameTime = video.currentTime;
-        const firstFallbackTime = Math.min(
-            VIDEO_PREVIEW_FIRST_FALLBACK_SECONDS,
-            Math.max(video.duration - 0.1, 0),
-        );
-
-        await seekVideo(video, firstFallbackTime);
-        if (!isVideoFrameBlack(video)) return;
-
-        if (video.duration <= VIDEO_PREVIEW_SECOND_FALLBACK_SECONDS) {
-            await seekVideo(video, firstFrameTime);
-            return;
-        }
-
-        const secondFallbackTime = Math.min(
-            VIDEO_PREVIEW_SECOND_FALLBACK_SECONDS,
-            Math.max(video.duration - 0.1, 0),
-        );
-        await seekVideo(video, secondFallbackTime);
-        if (!isVideoFrameBlack(video)) return;
-
-        await seekVideo(video, firstFrameTime);
-    } catch {
-        // Keep the browser-selected first frame if frame inspection is unavailable.
+    if (
+      !Number.isFinite(video.duration) ||
+      video.duration <= VIDEO_PREVIEW_FIRST_FALLBACK_SECONDS
+    ) {
+      return;
     }
+
+    const firstFrameTime = video.currentTime;
+    const firstFallbackTime = Math.min(
+      VIDEO_PREVIEW_FIRST_FALLBACK_SECONDS,
+      Math.max(video.duration - 0.1, 0),
+    );
+
+    await seekVideo(video, firstFallbackTime);
+    if (!isVideoFrameBlack(video)) return;
+
+    if (video.duration <= VIDEO_PREVIEW_SECOND_FALLBACK_SECONDS) {
+      await seekVideo(video, firstFrameTime);
+      return;
+    }
+
+    const secondFallbackTime = Math.min(
+      VIDEO_PREVIEW_SECOND_FALLBACK_SECONDS,
+      Math.max(video.duration - 0.1, 0),
+    );
+    await seekVideo(video, secondFallbackTime);
+    if (!isVideoFrameBlack(video)) return;
+
+    await seekVideo(video, firstFrameTime);
+  } catch {
+    // Keep the browser-selected first frame if frame inspection is unavailable.
+  }
 }
 
 function seekVideo(video: HTMLVideoElement, time: number) {
-    return new Promise<void>((resolve, reject) => {
-        const onSeeked = () => {
-            cleanup();
-            resolve();
-        };
-        const onError = () => {
-            cleanup();
-            reject();
-        };
-        const cleanup = () => {
-            video.removeEventListener('seeked', onSeeked);
-            video.removeEventListener('error', onError);
-        };
+  return new Promise<void>((resolve, reject) => {
+    const onSeeked = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject();
+    };
+    const cleanup = () => {
+      video.removeEventListener("seeked", onSeeked);
+      video.removeEventListener("error", onError);
+    };
 
-        video.addEventListener('seeked', onSeeked, { once: true });
-        video.addEventListener('error', onError, { once: true });
-        video.currentTime = time;
-    });
+    video.addEventListener("seeked", onSeeked, { once: true });
+    video.addEventListener("error", onError, { once: true });
+    video.currentTime = time;
+  });
 }
 
 function isVideoFrameBlack(video: HTMLVideoElement) {
-    if (video.videoWidth === 0 || video.videoHeight === 0) return false;
+  if (video.videoWidth === 0 || video.videoHeight === 0) return false;
 
-    const canvas = document.createElement('canvas');
-    const width = 32;
-    const height = Math.max(1, Math.round((video.videoHeight / video.videoWidth) * width));
-    canvas.width = width;
-    canvas.height = height;
+  const canvas = document.createElement("canvas");
+  const width = 32;
+  const height = Math.max(
+    1,
+    Math.round((video.videoHeight / video.videoWidth) * width),
+  );
+  canvas.width = width;
+  canvas.height = height;
 
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return false;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return false;
 
-    ctx.drawImage(video, 0, 0, width, height);
-    const { data } = ctx.getImageData(0, 0, width, height);
-    let blackPixels = 0;
+  ctx.drawImage(video, 0, 0, width, height);
+  const { data } = ctx.getImageData(0, 0, width, height);
+  let blackPixels = 0;
 
-    for (let i = 0; i < data.length; i += 4) {
-        const luma = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-        if (luma <= BLACK_FRAME_LUMA_THRESHOLD) blackPixels++;
-    }
+  for (let i = 0; i < data.length; i += 4) {
+    const luma = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    if (luma <= BLACK_FRAME_LUMA_THRESHOLD) blackPixels++;
+  }
 
-    return blackPixels / (data.length / 4) >= BLACK_FRAME_RATIO_THRESHOLD;
+  return blackPixels / (data.length / 4) >= BLACK_FRAME_RATIO_THRESHOLD;
 }
 
 function getPreviewIcon(type: string) {
-    if (type === FILE_TYPES.IMAGE) return 'image';
-    if (type === FILE_TYPES.VIDEO) return 'film';
-    if (type === FILE_TYPES.AUDIO) return 'music';
-    if (type === FILE_TYPES.FOLDER) return 'images';
-    if (type === FILE_TYPES.POWERPOINT) return 'presentation';
-    return 'file';
+  if (type === FILE_TYPES.IMAGE) return "image";
+  if (type === FILE_TYPES.VIDEO) return "film";
+  if (type === FILE_TYPES.AUDIO) return "music";
+  if (type === FILE_TYPES.FOLDER) return "images";
+  if (type === FILE_TYPES.POWERPOINT) return "presentation";
+  return "file";
 }
 
 function getBoolOptionHtml(name: string, value: string, key: string) {
-    if (key === '') return '';
+  if (key === "") return "";
 
-    const meta = OPTION_META[name] ?? { icon: 'circle', label: name };
+  const meta = OPTION_META[name] ?? { icon: "circle", label: name };
 
-    return `<label class="opt-toggle" title="${meta.label}" aria-label="${meta.label}">
-            <input data-key="${key}" data-name="${name}" class="config-option" type="checkbox" ${value === 'true' ? 'checked="checked"' : ''} />
+  return `<label class="opt-toggle" title="${meta.label}" aria-label="${meta.label}">
+            <input data-key="${key}" data-name="${name}" class="config-option" type="checkbox" ${value === "true" ? 'checked="checked"' : ""} />
             <span><i data-lucide="${meta.icon}"></i></span>
         </label>`;
 }
 
-function getNumberOptionHtml(name: string, value: string, key: string, min: number, max: number) {
-    if (key === '') return '';
+function getNumberOptionHtml(
+  name: string,
+  value: string,
+  key: string,
+  min: number,
+  max: number,
+) {
+  if (key === "") return "";
 
-    return `<label class="input-affix ml-1 w-18" title="${name === '%' ? 'Volume' : 'Seconds per slide'}">
+  return `<label class="input-affix ml-1 w-18" title="${name === "%" ? "Volume" : "Seconds per slide"}">
         <input data-key="${key}" data-name="${name}" type="number" min="${min}" max="${max}"
          class="config-option text-right tabular-nums" value="${value}" />
         <span class="input-affix-unit">${name}</span>
@@ -481,111 +531,136 @@ function getNumberOptionHtml(name: string, value: string, key: string, min: numb
 }
 
 function getFileTypeHtml(type: string, key: string) {
-    const meta = TYPE_META[type];
+  const meta = TYPE_META[type];
 
-    return `<span class="${key ? 'config-type' : ''} tag tag-labeled-icon ${meta?.tag ?? ''}" data-key="${key}" data-type="${type}"><i data-lucide="${getPreviewIcon(type)}"></i>${meta?.label ?? type}</span>`;
+  return `<span class="${key ? "config-type" : ""} tag tag-labeled-icon ${meta?.tag ?? ""}" data-key="${key}" data-type="${type}"><i data-lucide="${getPreviewIcon(type)}"></i>${meta?.label ?? type}</span>`;
 }
 
 function finishRendering() {
-    isRendering = false;
-    // The first render after loading is the baseline; list/preview switches keep it
-    savedConfigJson ??= JSON.stringify(getEditedConfig());
-    updateSaveButton();
+  isRendering = false;
+  // The first render after loading is the baseline; list/preview switches keep it
+  savedConfigJson ??= JSON.stringify(getEditedConfig());
+  updateSaveButton();
 }
 
 // Whether leaving or reloading the page would lose edits; an invalid value counts as an edit
 export function hasUnsavedChanges() {
-    if (savedConfigJson === undefined || isRendering) return false;
-    return JSON.stringify(getEditedConfig()) !== savedConfigJson;
+  if (savedConfigJson === undefined || isRendering) return false;
+  return JSON.stringify(getEditedConfig()) !== savedConfigJson;
 }
 
 function updateSaveButton() {
-    if (!currentConfigState) {
-        saveConfigBtn.disabled = true;
-        return;
-    }
-    // With no config file yet, Save creates it from the defaults even without edits
-    const canCreate =
-        !!currentConfigState && !currentConfigState.hasConfig && !currentConfigState.isContainer;
-    saveConfigBtn.disabled =
-        isRendering || (!canCreate && JSON.stringify(getEditedConfig()) === savedConfigJson);
+  if (!currentConfigState) {
+    saveConfigBtn.disabled = true;
+    return;
+  }
+  // With no config file yet, Save creates it from the defaults even without edits
+  const canCreate =
+    !!currentConfigState &&
+    !currentConfigState.hasConfig &&
+    !currentConfigState.isContainer;
+  saveConfigBtn.disabled =
+    isRendering ||
+    (!canCreate && JSON.stringify(getEditedConfig()) === savedConfigJson);
 }
 
-document.getElementById('config-page')!.addEventListener('input', updateSaveButton);
-document.getElementById('config-page')!.addEventListener('change', updateSaveButton);
+document
+  .getElementById("config-page")!
+  .addEventListener("input", updateSaveButton);
+document
+  .getElementById("config-page")!
+  .addEventListener("change", updateSaveButton);
 
 // The loaded item options with the page's inputs applied. The backend checks the values
 // and writes the config file, so this knows nothing about the file format.
 export function getEditedConfig(): [string, ItemOptions][] {
-    const config = new Map(
-        (currentConfigState?.config ?? []).map(([key, item]): [string, ItemOptions] => [
-            key,
-            { ...item, types: [...item.types] },
-        ]),
-    );
+  const config = new Map(
+    (currentConfigState?.config ?? []).map(
+      ([key, item]): [string, ItemOptions] => [
+        key,
+        { ...item, types: [...item.types] },
+      ],
+    ),
+  );
 
-    const typesByKey = new Map<string, string[]>();
-    document.querySelectorAll<HTMLElement>('.config-type').forEach((elem) => {
-        const { key, type } = elem.dataset;
-        if (!key || !type) return;
-        if (!typesByKey.has(key)) typesByKey.set(key, []);
-        typesByKey.get(key)!.push(type);
+  const typesByKey = new Map<string, string[]>();
+  document.querySelectorAll<HTMLElement>(".config-type").forEach((elem) => {
+    const { key, type } = elem.dataset;
+    if (!key || !type) return;
+    if (!typesByKey.has(key)) typesByKey.set(key, []);
+    typesByKey.get(key)!.push(type);
+  });
+  for (const [key, types] of typesByKey) {
+    const item = config.get(key);
+    if (item) item.types = types; // the folder's current types, as before
+  }
+
+  document
+    .querySelectorAll<HTMLInputElement>(".config-option")
+    .forEach((input) => {
+      const item = config.get(input.dataset.key ?? "");
+      const name = input.dataset.name;
+      if (!item || !name) return;
+
+      if (name === "cam" || name === "mic" || name === "loop")
+        item[name] = input.checked;
+      else if (name === "%") item.volume = parseInt(input.value);
+      else if (name === "s") item.seconds = parseInt(input.value);
     });
-    for (const [key, types] of typesByKey) {
-        const item = config.get(key);
-        if (item) item.types = types; // the folder's current types, as before
-    }
 
-    document.querySelectorAll<HTMLInputElement>('.config-option').forEach((input) => {
-        const item = config.get(input.dataset.key ?? '');
-        const name = input.dataset.name;
-        if (!item || !name) return;
-
-        if (name === 'cam' || name === 'mic' || name === 'loop') item[name] = input.checked;
-        else if (name === '%') item.volume = parseInt(input.value);
-        else if (name === 's') item.seconds = parseInt(input.value);
-    });
-
-    return Array.from(config);
+  return Array.from(config);
 }
 
 function setupCamMicLogic() {
-    document
-        .querySelectorAll<HTMLInputElement>('.config-option[data-name="cam"]')
-        .forEach((cam) => {
-            updatePreviewCameraBackground(cam);
-            cam.addEventListener('change', () => updatePreviewCameraBackground(cam));
-        });
-}
-
-function updatePreviewCameraBackground(cam: HTMLInputElement) {
-    const section = cam.closest('section');
-    if (!section) return;
-    const cameraOnTop = section.dataset.cameraOnTop === 'true';
-
-    section.querySelectorAll<HTMLElement>('.config-preview-media-pane').forEach((pane) => {
-        pane.classList.toggle('config-camera-preview-bg', cam.checked && !cameraOnTop);
-        pane.classList.toggle('config-camera-preview-overlay', cam.checked && cameraOnTop);
-        pane.classList.toggle('bg-black', !cam.checked);
+  document
+    .querySelectorAll<HTMLInputElement>('.config-option[data-name="cam"]')
+    .forEach((cam) => {
+      updatePreviewCameraBackground(cam);
+      cam.addEventListener("change", () => updatePreviewCameraBackground(cam));
     });
 }
 
-configListViewBtn.addEventListener('click', () => setConfigViewMode('list'));
-configPreviewViewBtn.addEventListener('click', () => setConfigViewMode('preview'));
-function setConfigViewMode(mode: ConfigViewMode) {
-    if (configViewMode === mode) return;
+function updatePreviewCameraBackground(cam: HTMLInputElement) {
+  const section = cam.closest("section");
+  if (!section) return;
+  const cameraOnTop = section.dataset.cameraOnTop === "true";
 
-    if (currentConfigState) currentConfigState.config = getEditedConfig();
-    configViewMode = mode;
-    localStorage.setItem(CONFIG_VIEW_STORAGE_KEY, mode);
-    renderConfigContent();
+  section
+    .querySelectorAll<HTMLElement>(".config-preview-media-pane")
+    .forEach((pane) => {
+      pane.classList.toggle(
+        "config-camera-preview-bg",
+        cam.checked && !cameraOnTop,
+      );
+      pane.classList.toggle(
+        "config-camera-preview-overlay",
+        cam.checked && cameraOnTop,
+      );
+      pane.classList.toggle("bg-black", !cam.checked);
+    });
+}
+
+configListViewBtn.addEventListener("click", () => setConfigViewMode("list"));
+configPreviewViewBtn.addEventListener("click", () =>
+  setConfigViewMode("preview"),
+);
+function setConfigViewMode(mode: ConfigViewMode) {
+  if (configViewMode === mode) return;
+
+  if (currentConfigState) currentConfigState.config = getEditedConfig();
+  configViewMode = mode;
+  localStorage.setItem(CONFIG_VIEW_STORAGE_KEY, mode);
+  renderConfigContent();
 }
 
 function updateConfigViewButtons() {
-    configListViewBtn.classList.toggle('is-active', configViewMode === 'list');
-    configPreviewViewBtn.classList.toggle('is-active', configViewMode === 'preview');
+  configListViewBtn.classList.toggle("is-active", configViewMode === "list");
+  configPreviewViewBtn.classList.toggle(
+    "is-active",
+    configViewMode === "preview",
+  );
 }
 
 function renderDynamicIcons() {
-    (window as any).lucide?.createIcons();
+  (window as any).lucide?.createIcons();
 }
