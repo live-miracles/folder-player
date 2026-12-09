@@ -5,7 +5,7 @@ description: Record a demo GIF, video or screenshots of an Electron or web app f
 
 # App demo
 
-Drive the real app through a scripted **storyboard**, record timed frames with a fake cursor, and render them into a GIF/MP4 plus still screenshots. Everything runs on the agent's machine: [`scripts/record.mjs`](scripts/record.mjs) (Electron driver), [`scripts/render.py`](scripts/render.py) (frames → GIF/MP4), ffmpeg and Python on PATH. Work in the scratchpad; only the finished assets go into the repo. `<skill>` below is this skill's base directory.
+Drive the real app through a scripted **storyboard**, record timed frames with a fake cursor, and render them into a GIF/MP4 plus still screenshots. Everything runs on the agent's machine: [`scripts/record.mjs`](scripts/record.mjs) (Electron driver), [`scripts/render.py`](scripts/render.py) (frames → GIF/MP4), ffmpeg and Python on PATH. If `python --version` fails or opens the Microsoft Store (the `WindowsApps` stub), install Python for the current user with `winget install -e --id Python.Python.3.12 --scope user` and open a new shell. Work in the scratchpad; only the finished assets go into the repo. `<skill>` below is this skill's base directory.
 
 ## 1. Storyboard
 
@@ -33,7 +33,7 @@ Build the app first (its own build script), then copy [`scripts/example-scenario
 | `await d.click(sel, { wait })`                           | Glide the cursor to `sel`, press, click, then wait `wait` ms (default 900) for the payoff to render |
 | `await d.type(sel, text)`                                | Type into an input character by character                                                           |
 | `await d.moveTo(sel)`                                    | Glide the cursor without clicking                                                                   |
-| `await d.waitFor(sel or jsExpr)`                         | Wait for async rendering                                                                            |
+| `await d.waitFor(sel or { js: expr })`                   | Wait for async rendering: a selector to match, or a JS expression to be truthy                      |
 | `await d.tag(jsExpr, id)`                                | Give the element a JS expression finds an id; returns `#id` for `click`                             |
 | `await d.shot(name)`                                     | Save `shots/<name>.png` with the cursor hidden                                                      |
 | `await d.js(code)`, `d.log(msg)`, `d.sleep(ms)`, `d.win` | Escape hatches                                                                                      |

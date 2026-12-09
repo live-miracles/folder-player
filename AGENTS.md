@@ -4,8 +4,10 @@ Skills live in `skills/` and are shared with Claude Code and Codex through the
 symlinks `.claude/skills` and `.agents/skills`; add new ones there, not in a
 tool folder.
 
-- `app-demo` - record the README demo GIF/video and screenshots by driving the
-  real app with a scripted scenario, using openly licensed demo media.
+- `app-demo` - drive the real app with a scripted scenario: record the README
+  demo GIF/video and screenshots with openly licensed demo media, or check a UI
+  change. For a UI change, take stills at the default size and at the minimum
+  window size (`--size 800x500`, see `minWidth` in `backend/main.ts`).
 
 ## Before committing
 

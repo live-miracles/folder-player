@@ -61,10 +61,16 @@ const userData = path.join(OUT, 'userdata');
 fs.rmSync(userData, { recursive: true, force: true });
 app.setPath('userData', userData);
 
-const scenario = await import(pathToFileURL(path.resolve(args.scenario)).href);
-await scenario.setup?.({ app, dialog, electron, args });
-
-if (args.app) await import(pathToFileURL(path.resolve(args.app)).href);
+// A load error (a syntax error in the scenario, a throwing setup) must exit, not leave
+// Electron idling until the timeout
+let scenario;
+try {
+    scenario = await import(pathToFileURL(path.resolve(args.scenario)).href);
+    await scenario.setup?.({ app, dialog, electron, args });
+    if (args.app) await import(pathToFileURL(path.resolve(args.app)).href);
+} catch (e) {
+    fail(e);
+}
 
 // Never `await app.whenReady()` at top level: Electron waits for this ESM entry to
 // finish evaluating before it emits `ready`, so that await deadlocks.
@@ -89,6 +95,19 @@ async function main() {
 
     const js = (code) => win.webContents.executeJavaScript(code);
 
+    // capturePage sometimes throws UnknownVizError while the window is still settling
+    // after a resize; a short retry gets the next frame
+    async function capture() {
+        for (let attempt = 1; ; attempt++) {
+            try {
+                return await win.webContents.capturePage();
+            } catch (e) {
+                if (attempt >= 5) throw e;
+                await sleep(250);
+            }
+        }
+    }
+
     const CURSOR = `(() => {
       if (document.getElementById('__demo_cursor')) return true;
       const c = document.createElement('div');
@@ -106,7 +125,7 @@ async function main() {
     const times = path.join(FRAMES, 'times.txt');
     async function loop(state) {
         while (state.on) {
-            const img = await win.webContents.capturePage();
+            const img = await capture();
             const name = `f${String(frame++).padStart(5, '0')}.png`;
             fs.writeFileSync(path.join(FRAMES, name), img.toPNG());
             fs.appendFileSync(times, `${name} ${Date.now()}\n`);
@@ -129,15 +148,18 @@ async function main() {
 
     // ---- helpers handed to the scenario ----
     const q = JSON.stringify;
+    /** Wait for a CSS selector to match, or for `{ js: expr }` to be truthy. */
     async function waitFor(target, { timeout = 10000 } = {}) {
         const test =
-            typeof target === 'string' ? `!!document.querySelector(${q(target)})` : `!!(${target})`;
+            typeof target === 'string'
+                ? `!!document.querySelector(${q(target)})`
+                : `!!(${target.js})`;
         const end = Date.now() + timeout;
         while (Date.now() < end) {
             if (await js(test)) return;
             await sleep(100);
         }
-        throw new Error(`waitFor timed out: ${target}`);
+        throw new Error(`waitFor timed out: ${target.js ?? target}`);
     }
     async function moveTo(sel) {
         await waitFor(sel);
@@ -203,7 +225,7 @@ async function main() {
                 `(() => { const c = document.getElementById('__demo_cursor'); if (c) c.style.visibility = 'hidden'; })()`,
             );
             await sleep(150);
-            const img = await win.webContents.capturePage();
+            const img = await capture();
             fs.writeFileSync(path.join(SHOTS, name + '.png'), img.toPNG());
             await js(
                 `(() => { const c = document.getElementById('__demo_cursor'); if (c) c.style.visibility = ''; })()`,
