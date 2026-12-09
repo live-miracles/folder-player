@@ -11,9 +11,10 @@ tool folder.
 
 ## Before committing
 
-Run `npm test` (build and all tests) and `npm run format:check` (Prettier) and
-make sure both pass before every commit. If Prettier fails, run `npm run format`
-and re-check. CI runs both, so a commit that skips either can break CI.
+Run `npm test` (build and all tests) and make sure it passes before every
+commit. The pre-commit hook formats staged files with Biome and refuses a file
+that has both staged and unstaged edits: stage it in full. CI also runs
+`npm run format:check`; if it fails, run `npm run format`.
 
 ## Releases
 

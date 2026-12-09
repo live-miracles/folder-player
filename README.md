@@ -1,4 +1,4 @@
-<img src="ui/icon.png" alt="vMix Folder Player logo" width="96" align="right" />
+<img src="ui/icon.png" alt="vMix Folder Player logo" width="96" align="right">
 
 # vMix Folder Player
 
@@ -98,7 +98,7 @@ Useful scripts:
 ```sh
 npm run build         # Compile CSS, backend, preload and UI
 npm test              # Build, then run the Node test suite
-npm run format        # Format with Prettier
+npm run format        # Format with Biome (the pre-commit hook formats staged files)
 npm run format:check  # Check formatting without changing files
 npm run dist          # Build a local Windows installer into release/
 ```

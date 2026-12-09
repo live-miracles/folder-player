@@ -1,70 +1,72 @@
 {
-    "name": "vmix-folder-player",
-    "version": "7.2.1",
-    "description": "Turn a folder of numbered media files into a ready-to-open vMix preset.",
-    "main": "dist/main.js",
-    "scripts": {
-        "build": "npm run build:css && tsc -p backend && tsc -p preload && tsc -p ui",
-        "build:css": "npx tailwindcss -i ./ui/input.css -o ./ui/dist/output.css",
-        "dist": "npm run build && electron-builder",
-        "dev": "concurrently \"tsc -p backend -w\" \"tsc -p preload -w\" \"tsc -p ui -w\" \"electronmon .\"",
-        "css": "npx tailwindcss -i ./ui/input.css -o ./ui/dist/output.css --watch",
-        "format": "npx prettier --write .",
-        "format:check": "npx prettier --check .",
-        "test": "npm run build && tsc -p test && node --test \"dist-test/test/*.test.js\""
+  "name": "vmix-folder-player",
+  "version": "7.2.1",
+  "description": "Turn a folder of numbered media files into a ready-to-open vMix preset.",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "npm run build:css && tsc -p backend && tsc -p preload && tsc -p ui",
+    "build:css": "npx tailwindcss -i ./ui/input.css -o ./ui/dist/output.css",
+    "dist": "npm run build && electron-builder",
+    "dev": "concurrently \"tsc -p backend -w\" \"tsc -p preload -w\" \"tsc -p ui -w\" \"electronmon .\"",
+    "css": "npx tailwindcss -i ./ui/input.css -o ./ui/dist/output.css --watch",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "test": "npm run build && tsc -p test && node --test \"dist-test/test/*.test.js\"",
+    "prepare": "husky"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git@github-2:live-miracles/folder-player.git"
+  },
+  "keywords": [],
+  "author": "Live Stream Miracles",
+  "license": "MIT",
+  "type": "module",
+  "build": {
+    "appId": "com.livemiracles.folderplayer",
+    "productName": "vMix Folder Player",
+    "directories": {
+      "output": "release"
     },
-    "repository": {
-        "type": "git",
-        "url": "git@github-2:live-miracles/folder-player.git"
+    "files": [
+      "dist/**/*",
+      "ui/**/*"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "vfp",
+        "name": "vMix Folder Player config",
+        "description": "vMix Folder Player config",
+        "icon": "ui/file-icon.ico"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "ui/icon-256.ico"
     },
-    "keywords": [],
-    "author": "Live Stream Miracles",
-    "license": "MIT",
-    "type": "module",
-    "build": {
-        "appId": "com.livemiracles.folderplayer",
-        "productName": "vMix Folder Player",
-        "directories": {
-            "output": "release"
-        },
-        "files": [
-            "dist/**/*",
-            "ui/**/*"
-        ],
-        "fileAssociations": [
-            {
-                "ext": "vfp",
-                "name": "vMix Folder Player config",
-                "description": "vMix Folder Player config",
-                "icon": "ui/file-icon.ico"
-            }
-        ],
-        "win": {
-            "target": "nsis",
-            "icon": "ui/icon-256.ico"
-        },
-        "publish": {
-            "provider": "github",
-            "owner": "live-miracles",
-            "repo": "folder-player",
-            "releaseType": "release"
-        }
-    },
-    "devDependencies": {
-        "@tailwindcss/cli": "^4.2.1",
-        "@types/node": "^26.6.11",
-        "@types/semver": "^7.7.1",
-        "concurrently": "^9.2.1",
-        "dotenv-cli": "^11.0.0",
-        "electron": "^41.0.2",
-        "electron-builder": "^26.8.1",
-        "electronmon": "^2.0.4",
-        "prettier": "^3.8.1",
-        "prettier-plugin-tailwindcss": "^0.7.2",
-        "tailwindcss": "^4.2.1",
-        "typescript": "^5.9.3"
-    },
-    "dependencies": {
-        "electron-updater": "^6.8.3"
+    "publish": {
+      "provider": "github",
+      "owner": "live-miracles",
+      "repo": "folder-player",
+      "releaseType": "release"
     }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "@tailwindcss/cli": "^4.2.1",
+    "@types/node": "^26.6.11",
+    "@types/semver": "^7.7.1",
+    "concurrently": "^9.2.1",
+    "dotenv-cli": "^11.0.0",
+    "electron": "^41.0.2",
+    "electron-builder": "^26.8.1",
+    "electronmon": "^2.0.4",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "tailwindcss": "^4.2.1",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.3"
+  }
 }
