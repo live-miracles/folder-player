@@ -86,19 +86,43 @@ app.on("second-instance", (_event, argv, workingDirectory) => {
 const THUMBNAIL_SIZE = 480;
 let thumbnailCache: ThumbnailCache | undefined;
 
+// Node does file work on 4 threads by default. A few stats on a slow share, waiting for
+// the network, would hold all four and stall every other read (the sidebar's folder
+// listing included), so give the pool room. It starts on the first file call, after this.
+process.env.UV_THREADPOOL_SIZE ??= "16";
+
+// Windows reads a lot of each video to thumbnail it, and a few at once saturate a network
+// share, so every other read on it crawls. Two at a time leaves room for the rest.
+const THUMBNAILS_AT_ONCE = 2;
+let thumbnailsRunning = 0;
+const thumbnailsWaiting: (() => void)[] = [];
+async function oneThumbnailAtATime<T>(job: () => Promise<T>): Promise<T> {
+  if (thumbnailsRunning >= THUMBNAILS_AT_ONCE) {
+    await new Promise<void>((go) => thumbnailsWaiting.push(go));
+  }
+  thumbnailsRunning++;
+  try {
+    return await job();
+  } finally {
+    thumbnailsRunning--;
+    thumbnailsWaiting.shift()?.();
+  }
+}
+
 // Made on first use, once the app is ready and its data folder is known
 function getThumbnailCache(): ThumbnailCache {
   thumbnailCache ??= createThumbnailCache({
     dir: path.join(app.getPath("userData"), "thumbnails"),
     now: Date.now,
-    makeThumbnail: async (originalPath) => {
-      const image = await nativeImage.createThumbnailFromPath(originalPath, {
-        width: THUMBNAIL_SIZE,
-        height: THUMBNAIL_SIZE,
-      });
-      if (image.isEmpty()) throw new Error("The thumbnailer made no image");
-      return image.toJPEG(80);
-    },
+    makeThumbnail: (originalPath) =>
+      oneThumbnailAtATime(async () => {
+        const image = await nativeImage.createThumbnailFromPath(originalPath, {
+          width: THUMBNAIL_SIZE,
+          height: THUMBNAIL_SIZE,
+        });
+        if (image.isEmpty()) throw new Error("The thumbnailer made no image");
+        return image.toJPEG(80);
+      }),
     isBlackFrame: (originalPath, jpeg) =>
       isBlackThumbnail(originalPath, () =>
         nativeImage

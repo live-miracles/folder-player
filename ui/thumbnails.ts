@@ -26,7 +26,8 @@ const REFRESHES_AT_ONCE = 4;
 export const refreshGate = createGate(REFRESHES_AT_ONCE);
 const captureGate = createGate(1);
 
-// Runs jobs at most `limit` at a time, in the order asked
+// Runs jobs at most `limit` at a time. The newest ask goes first, so tiles just scrolled to
+// aren't stuck behind ones scrolled past.
 export function createGate(limit: number) {
   let running = 0;
   const waiting: (() => void)[] = [];
@@ -37,7 +38,7 @@ export function createGate(limit: number) {
       return await job();
     } finally {
       running--;
-      waiting.shift()?.();
+      waiting.pop()?.();
     }
   };
 }
