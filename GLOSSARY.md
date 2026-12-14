@@ -44,6 +44,10 @@ _Avoid_: template, base file
 The settings one key has in the config file: its file types, camera, microphone, loop, volume and seconds per slide.
 _Avoid_: config entry, option tokens, flags
 
+**Unsaved changes**:
+The edits on the page that are not yet written to the folder's config file.
+_Avoid_: dirty state, pending edits
+
 **Preset settings**:
 The enable bus, collapse inputs and custom parent folder applied whenever a preset is created. They belong to the app, not to a folder, and are not stored in the config file.
 _Avoid_: config, global options, home settings

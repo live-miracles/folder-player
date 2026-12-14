@@ -133,6 +133,30 @@
       </form>
     </dialog>
 
+    <dialog
+      id="save-before-preset-dialog"
+      class="modal"
+      style="width: min(440px, calc(100vw - 48px))"
+    >
+      <form method="dialog">
+        <div class="space-y-1.5 px-5 pt-5 pb-4">
+          <h2 class="text-base font-semibold tracking-tight">
+            Save changes and create preset?
+          </h2>
+          <p class="text-[13px] text-ink-muted">
+            Your unsaved changes to this folder will be saved to its config
+            file, then the vMix preset will be created.
+          </p>
+        </div>
+        <div class="flex justify-end gap-2 border-t border-line px-5 py-3">
+          <button value="cancel" class="btn btn-sm" autofocus>Cancel</button>
+          <button value="save" class="btn btn-sm btn-primary">
+            Save and create preset
+          </button>
+        </div>
+      </form>
+    </dialog>
+
     <!-- PRESET SETTINGS -->
     <dialog
       id="preset-settings-dialog"

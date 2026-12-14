@@ -870,6 +870,23 @@ function confirmDiscardChanges(): Promise<boolean> {
   });
 }
 
+const saveBeforePresetDialog = document.getElementById(
+  "save-before-preset-dialog",
+) as HTMLDialogElement;
+
+// True when the user agrees to save the unsaved changes before the preset is created; Escape cancels
+function confirmSaveBeforePreset(): Promise<boolean> {
+  return new Promise((resolve) => {
+    saveBeforePresetDialog.returnValue = "";
+    saveBeforePresetDialog.addEventListener(
+      "close",
+      () => resolve(saveBeforePresetDialog.returnValue === "save"),
+      { once: true },
+    );
+    saveBeforePresetDialog.showModal();
+  });
+}
+
 async function refreshConfig() {
   if (!currentFolder) return;
   if (!(await confirmDiscardChanges())) return;
@@ -915,15 +932,19 @@ saveConfigBtn.addEventListener("click", () => {
   if (currentFolder) void saveConfig(currentFolder);
 });
 
-// Saves unsaved edits first, so the preset is built from what the page shows. A folder with no
-// edits is not saved: building a container must not write a config file into it.
+// Saves unsaved edits first (after the user agrees), so the preset is built from what the page
+// shows. A folder with no edits is not saved: building a container must not write a config file
+// into it.
 async function saveAndGeneratePreset() {
   if (!currentFolder) return;
   const folderPath = currentFolder;
 
   generatePresetBtn.disabled = true;
   try {
-    if (hasUnsavedChanges() && !(await saveConfig(folderPath))) return;
+    if (hasUnsavedChanges()) {
+      if (!(await confirmSaveBeforePreset())) return;
+      if (!(await saveConfig(folderPath))) return;
+    }
     await generatePreset(folderPath);
     // Creating the preset of a new folder gave it a config file, so it is a playlist now
     if (
