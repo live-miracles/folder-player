@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   ipcMain,
+  nativeImage,
   dialog,
   screen,
   shell,
@@ -14,6 +15,10 @@ import { fileURLToPath } from "url";
 import { createPresetFileRecursively } from "./preset-generator.js";
 import { getFolderPreviewImages } from "./file-manager.js";
 import { folderExists, getFolderView, listSubfolders } from "./config-api.js";
+import {
+  createThumbnailCache,
+  type ThumbnailCache,
+} from "./thumbnail-cache.js";
 import { writeConfig, type ItemOptions } from "./config-file.js";
 import {
   findSavedDisplay,
@@ -70,6 +75,28 @@ app.on("second-instance", (_event, argv, workingDirectory) => {
   if (mainWindow.webContents.isLoading()) launchFolder = folder;
   else mainWindow.webContents.send("open-folder", folder);
 });
+
+const THUMBNAIL_SIZE = 480;
+let thumbnailCache: ThumbnailCache | undefined;
+
+// Made on first use, once the app is ready and its data folder is known
+function getThumbnailCache(): ThumbnailCache {
+  thumbnailCache ??= createThumbnailCache({
+    dir: path.join(app.getPath("userData"), "thumbnails"),
+    now: Date.now,
+    makeThumbnail: async (originalPath) => {
+      const image = await nativeImage.createThumbnailFromPath(originalPath, {
+        width: THUMBNAIL_SIZE,
+        height: THUMBNAIL_SIZE,
+      });
+      if (image.isEmpty()) throw new Error("The thumbnailer made no image");
+      return image.toJPEG(80);
+    },
+  });
+  return thumbnailCache;
+}
+
+app.on("before-quit", () => thumbnailCache?.flush());
 
 function getWindowStatePath(): string {
   return path.join(app.getPath("userData"), "window-state.json");
@@ -234,6 +261,18 @@ ipcMain.handle(
 
 ipcMain.handle("get-folder-preview-images", async (_, folderPath) =>
   getFolderPreviewImages(folderPath),
+);
+ipcMain.handle("get-cached-thumbnails", (_, paths: string[]) => {
+  const cache = getThumbnailCache();
+  const hits: Record<string, ReturnType<ThumbnailCache["lookup"]>> = {};
+  for (const originalPath of paths) {
+    const hit = cache.lookup(originalPath);
+    if (hit) hits[originalPath] = hit;
+  }
+  return hits;
+});
+ipcMain.handle("refresh-thumbnail", (_, originalPath: string) =>
+  getThumbnailCache().refresh(originalPath),
 );
 ipcMain.handle("get-folder-state", async (_, folderPath) =>
   getFolderView(folderPath),

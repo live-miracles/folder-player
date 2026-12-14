@@ -58,7 +58,7 @@ Choose the folder with the **Browse** button at the top of the left sidebar. The
 
 ![The playlist editor in list view: every playlist item with its type and options](assets/folder-player-config-list.png)
 
-Switch to the preview view to see each item's media at a glance:
+Switch to the preview view to see each item's media at a glance. Thumbnails are kept on this PC, so a folder you opened recently shows them at once:
 
 ![The playlist editor in preview view: a card with a thumbnail for every playlist item](assets/folder-player-config-preview.png)
 

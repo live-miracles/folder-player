@@ -1,7 +1,14 @@
 import { loadFolderTiles } from "./folder-tiles.js";
+import { fillThumbnails, type ThumbnailSlot } from "./thumbnails.js";
 import { hideEditorMessage, showEditorMessage } from "./editor-message.js";
 import { escapeHtml, getAlertItemHtml, getReportSummaryHtml } from "./utils.js";
-import type { Alert, FolderView, ItemOptions, PlaylistItem } from "./types.js";
+import type {
+  Alert,
+  FolderView,
+  ItemOptions,
+  PlaylistItem,
+  Thumbnail,
+} from "./types.js";
 import {
   applyEdits,
   canSave,
@@ -220,8 +227,8 @@ function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
   );
 
   configPreviewView.innerHTML = sections.join("");
-  watchPreviewImages();
   const drawId = editorDrawId;
+  fillImageThumbnails(drawId);
   configPreviewView
     .querySelectorAll<HTMLElement>(".thumb-folder")
     .forEach((pane) => void fillFolderTiles(pane, drawId));
@@ -349,8 +356,9 @@ function getPreviewPaneHtml(
   const placeholder = '<div class="thumb-placeholder"></div>';
 
   if (file.type === FILE_TYPES.IMAGE) {
-    return `<div ${fallback} class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
-            <img src="${src}" alt="${name}" class="thumb-fade max-h-full max-w-full object-contain" loading="lazy" />
+    // The img gets its thumbnail from the cache, never the original
+    return `<div ${fallback} data-image-path="${escapeHtml(file.path)}" class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
+            <img alt="${name}" class="thumb-fade max-h-full max-w-full object-contain" />
             ${placeholder}
         </div>`;
   }
@@ -393,12 +401,34 @@ function showThumbnail(cell: Element) {
   cell.classList.add("is-ready");
 }
 
-function watchPreviewImages() {
-  configPreviewView
-    .querySelectorAll<HTMLImageElement>(".thumb > img")
-    .forEach((img) =>
-      watchImage(img, () => showIconInstead(img.parentElement!)),
-    );
+function getThumbnailUrl(thumbnail: Thumbnail) {
+  return `${getFileUrl(thumbnail.file)}?v=${thumbnail.version}`;
+}
+
+// Fills the images of the drawn items from the thumbnail cache, in one lookup
+function fillImageThumbnails(drawId: number) {
+  const slots = Array.from(
+    configPreviewView.querySelectorAll<HTMLElement>("[data-image-path]"),
+  ).map(
+    (pane): ThumbnailSlot => ({
+      path: pane.dataset.imagePath!,
+      show: (thumbnail) =>
+        showImage(pane.querySelector("img")!, thumbnail, () =>
+          showIconInstead(pane),
+        ),
+      fail: () => showIconInstead(pane),
+    }),
+  );
+  void fillThumbnails(slots, window.api, () => drawId === editorDrawId);
+}
+
+function showImage(
+  img: HTMLImageElement,
+  thumbnail: Thumbnail,
+  onFailure: () => void,
+) {
+  img.src = getThumbnailUrl(thumbnail);
+  watchImage(img, onFailure);
 }
 
 function watchImage(img: HTMLImageElement, onFailure: () => void) {
@@ -421,6 +451,7 @@ async function fillFolderTiles(pane: HTMLElement, drawId: number) {
     return;
   }
 
+  const slots: ThumbnailSlot[] = [];
   Array.from(pane.children).forEach((cell, index) => {
     const imagePath = tiles.paths[index];
     if (!imagePath) {
@@ -430,16 +461,21 @@ async function fillFolderTiles(pane: HTMLElement, drawId: number) {
     const img = document.createElement("img");
     img.alt = "";
     img.className = "thumb-fade h-full w-full object-cover";
-    img.src = getFileUrl(imagePath);
     cell.prepend(img);
+    const reveal = () => showThumbnail(cell);
+    slots.push({
+      path: imagePath,
+      show: (thumbnail) => showImage(img, thumbnail, reveal),
+      fail: reveal,
+    });
     if (index === 3 && tiles.remaining > 0) {
       cell.insertAdjacentHTML(
         "beforeend",
         `<div class="thumb-count absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-semibold text-white">+${tiles.remaining}</div>`,
       );
     }
-    watchImage(img, () => showThumbnail(cell));
   });
+  void fillThumbnails(slots, window.api, () => drawId === editorDrawId);
 }
 
 function getPreviewFiles(files: ConfigFile[]) {

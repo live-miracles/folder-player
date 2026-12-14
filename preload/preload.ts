@@ -29,6 +29,10 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.on("open-folder", (_, folder) => cb(folder)),
   getFolderPreviewImages: (folderPath: string) =>
     ipcRenderer.invoke("get-folder-preview-images", folderPath),
+  getCachedThumbnails: (paths: string[]) =>
+    ipcRenderer.invoke("get-cached-thumbnails", paths),
+  refreshThumbnail: (path: string) =>
+    ipcRenderer.invoke("refresh-thumbnail", path),
   getFolderState: (folderPath: string) =>
     ipcRenderer.invoke("get-folder-state", folderPath),
   listSubfolders: (folderPath: string) =>

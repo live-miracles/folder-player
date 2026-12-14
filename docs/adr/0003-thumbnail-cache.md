@@ -1,6 +1,6 @@
 # Thumbnails come from a local cache, shown first and checked after
 
-Status: proposed, not built yet.
+Status: accepted.
 
 The playlist editor's preview view draws each thumbnail from the original file: images and photo folder tiles as `<img src="file:///…">`, videos by seeking a `<video>` element to a frame. Content folders usually sit on a network share, so every time a folder is selected the full originals come over the network again. Each tile stays black until its file arrives, then flashes in. Opening the same folder a second time is no faster than the first.
 
