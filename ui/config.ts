@@ -1,4 +1,10 @@
-import { loadFolderTiles } from "./folder-tiles.js";
+import { loadFolderTiles, tileCells } from "./folder-tiles.js";
+import {
+  findNonBlackFrame,
+  isBlackRgba,
+  scaledHeight,
+  THUMBNAIL_WIDTH,
+} from "./video-frame.js";
 import { fillThumbnails, type ThumbnailSlot } from "./thumbnails.js";
 import { hideEditorMessage, showEditorMessage } from "./editor-message.js";
 import { escapeHtml, getAlertItemHtml, getReportSummaryHtml } from "./utils.js";
@@ -31,11 +37,6 @@ export const FILE_TYPES = {
   POWERPOINT: "PowerPoint",
 };
 const ALERT = { ERROR: "error", WARNING: "warning" };
-const VIDEO_PREVIEW_FIRST_FALLBACK_SECONDS = 2;
-const VIDEO_PREVIEW_SECOND_FALLBACK_SECONDS = 5;
-const THUMBNAIL_WIDTH = 480;
-const BLACK_FRAME_LUMA_THRESHOLD = 18;
-const BLACK_FRAME_RATIO_THRESHOLD = 0.96;
 const TYPE_META: Record<string, { tag: string; label: string }> = {
   Video: { tag: "tag-video", label: "Video" },
   AudioFile: { tag: "tag-audio", label: "Audio" },
@@ -391,10 +392,20 @@ function getIconTileHtml(type: string, escapedName: string) {
 
 // Swaps a tile whose thumbnail can't be shown for today's icon
 function showIconInstead(pane: HTMLElement) {
+  // Already swapped, or the editor was redrawn
+  if (!pane.isConnected) return;
   pane.outerHTML = getIconTileHtml(
     pane.dataset.fileType ?? "",
     pane.dataset.fileName ?? "",
   );
+  renderDynamicIcons();
+}
+
+// A single photo folder tile whose picture can't be shown gets the image icon, not an
+// empty or broken cell
+function showTileIcon(cell: Element) {
+  cell.innerHTML =
+    '<div class="flex h-full w-full items-center justify-center bg-surface-2 text-ink-faint"><i data-lucide="image" class="h-6 w-6 stroke-[1.5]"></i></div>';
   renderDynamicIcons();
 }
 
@@ -459,8 +470,17 @@ async function fillFolderTiles(pane: HTMLElement, drawId: number) {
   }
 
   const slots: ThumbnailSlot[] = [];
+  let failed = 0;
+  // When every picture fails the folder shows today's icon; otherwise only the failed
+  // tiles do
+  const tileFailed = (cell: Element) => {
+    failed++;
+    if (failed === slots.length) showIconInstead(pane);
+    else showTileIcon(cell);
+  };
+  const cells = tileCells(tiles);
   Array.from(pane.children).forEach((cell, index) => {
-    const imagePath = tiles.paths[index];
+    const { path: imagePath, more } = cells[index];
     if (!imagePath) {
       showThumbnail(cell);
       return;
@@ -469,16 +489,16 @@ async function fillFolderTiles(pane: HTMLElement, drawId: number) {
     img.alt = "";
     img.className = "thumb-fade h-full w-full object-cover";
     cell.prepend(img);
-    const reveal = () => showThumbnail(cell);
+    const fail = () => tileFailed(cell);
     slots.push({
       path: imagePath,
-      show: (thumbnail) => showImage(img, thumbnail, reveal),
-      fail: reveal,
+      show: (thumbnail) => showImage(img, thumbnail, fail),
+      fail,
     });
-    if (index === 3 && tiles.remaining > 0) {
+    if (more > 0) {
       cell.insertAdjacentHTML(
         "beforeend",
-        `<div class="thumb-count absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-semibold text-white">+${tiles.remaining}</div>`,
+        `<div class="thumb-count absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-semibold text-white">+${more}</div>`,
       );
     }
   });
@@ -497,8 +517,8 @@ function getPreviewFiles(files: ConfigFile[]) {
   return files.filter((file) => file.type !== FILE_TYPES.AUDIO);
 }
 
-// A JPEG data URL of the video's first frame that isn't black (see updateVideoPreviewFrame),
-// or null when the video can't be read
+// A JPEG data URL of the first frame of the video that isn't black (see findNonBlackFrame),
+// or null when the video can't be read or has no such frame
 async function captureVideoFrame(videoPath: string): Promise<string | null> {
   const video = document.createElement("video");
   video.muted = true;
@@ -511,13 +531,21 @@ async function captureVideoFrame(videoPath: string): Promise<string | null> {
       });
       video.src = getFileUrl(videoPath);
     });
-    await updateVideoPreviewFrame(video);
     if (video.videoWidth === 0 || video.videoHeight === 0) return null;
+    // A video with only black frames to offer gets the icon, not a black thumbnail that
+    // would look real; it is looked at again the next time the folder is opened
+    const found = await findNonBlackFrame({
+      duration: video.duration,
+      isBlack: () => isVideoFrameBlack(video),
+      seekTo: (seconds) => seekVideo(video, seconds),
+    });
+    if (!found) return null;
     const canvas = document.createElement("canvas");
     canvas.width = THUMBNAIL_WIDTH;
-    canvas.height = Math.max(
-      1,
-      Math.round((video.videoHeight / video.videoWidth) * THUMBNAIL_WIDTH),
+    canvas.height = scaledHeight(
+      video.videoWidth,
+      video.videoHeight,
+      THUMBNAIL_WIDTH,
     );
     canvas
       .getContext("2d")
@@ -529,45 +557,6 @@ async function captureVideoFrame(videoPath: string): Promise<string | null> {
     // Stops the download of the rest of the video
     video.removeAttribute("src");
     video.load();
-  }
-}
-
-async function updateVideoPreviewFrame(video: HTMLVideoElement) {
-  try {
-    video.pause();
-    if (!isVideoFrameBlack(video)) return;
-
-    if (
-      !Number.isFinite(video.duration) ||
-      video.duration <= VIDEO_PREVIEW_FIRST_FALLBACK_SECONDS
-    ) {
-      return;
-    }
-
-    const firstFrameTime = video.currentTime;
-    const firstFallbackTime = Math.min(
-      VIDEO_PREVIEW_FIRST_FALLBACK_SECONDS,
-      Math.max(video.duration - 0.1, 0),
-    );
-
-    await seekVideo(video, firstFallbackTime);
-    if (!isVideoFrameBlack(video)) return;
-
-    if (video.duration <= VIDEO_PREVIEW_SECOND_FALLBACK_SECONDS) {
-      await seekVideo(video, firstFrameTime);
-      return;
-    }
-
-    const secondFallbackTime = Math.min(
-      VIDEO_PREVIEW_SECOND_FALLBACK_SECONDS,
-      Math.max(video.duration - 0.1, 0),
-    );
-    await seekVideo(video, secondFallbackTime);
-    if (!isVideoFrameBlack(video)) return;
-
-    await seekVideo(video, firstFrameTime);
-  } catch {
-    // Keep the browser-selected first frame if frame inspection is unavailable.
   }
 }
 
@@ -597,10 +586,7 @@ function isVideoFrameBlack(video: HTMLVideoElement) {
 
   const canvas = document.createElement("canvas");
   const width = 32;
-  const height = Math.max(
-    1,
-    Math.round((video.videoHeight / video.videoWidth) * width),
-  );
+  const height = scaledHeight(video.videoWidth, video.videoHeight, width);
   canvas.width = width;
   canvas.height = height;
 
@@ -608,15 +594,7 @@ function isVideoFrameBlack(video: HTMLVideoElement) {
   if (!ctx) return false;
 
   ctx.drawImage(video, 0, 0, width, height);
-  const { data } = ctx.getImageData(0, 0, width, height);
-  let blackPixels = 0;
-
-  for (let i = 0; i < data.length; i += 4) {
-    const luma = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-    if (luma <= BLACK_FRAME_LUMA_THRESHOLD) blackPixels++;
-  }
-
-  return blackPixels / (data.length / 4) >= BLACK_FRAME_RATIO_THRESHOLD;
+  return isBlackRgba(ctx.getImageData(0, 0, width, height).data);
 }
 
 function getPreviewIcon(type: string) {

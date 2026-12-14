@@ -15,3 +15,14 @@ export async function loadFolderTiles(
     return null;
   }
 }
+
+// A photo folder shows 4 tiles. A tile with no picture is empty. When more pictures are
+// left over, the last tile carries a "+N" over its picture.
+export type TileCell = { path: string | null; more: number };
+
+export function tileCells({ paths, remaining }: FolderTiles): TileCell[] {
+  return Array.from({ length: 4 }, (_, index) => ({
+    path: paths[index] ?? null,
+    more: index === 3 && paths[index] && remaining > 0 ? remaining : 0,
+  }));
+}

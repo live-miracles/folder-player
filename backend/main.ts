@@ -13,12 +13,8 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 
 import { createPresetFileRecursively } from "./preset-generator.js";
-import { isBlackBitmap } from "./black-frame.js";
-import {
-  FILE_TYPES,
-  getFileType,
-  getFolderPreviewImages,
-} from "./file-manager.js";
+import { isBlackThumbnail } from "./black-frame.js";
+import { getFolderPreviewImages } from "./file-manager.js";
 import { folderExists, getFolderView, listSubfolders } from "./config-api.js";
 import {
   createThumbnailCache,
@@ -81,6 +77,7 @@ app.on("second-instance", (_event, argv, workingDirectory) => {
   else mainWindow.webContents.send("open-folder", folder);
 });
 
+// Keep in step with THUMBNAIL_WIDTH in ui/video-frame.ts (the projects compile separately)
 const THUMBNAIL_SIZE = 480;
 let thumbnailCache: ThumbnailCache | undefined;
 
@@ -97,10 +94,8 @@ function getThumbnailCache(): ThumbnailCache {
       if (image.isEmpty()) throw new Error("The thumbnailer made no image");
       return image.toJPEG(80);
     },
-    // Only a video's frame can be black by accident; a black image is what it is
     isBlackFrame: (originalPath, jpeg) =>
-      getFileType(originalPath) === FILE_TYPES.VIDEO &&
-      isBlackBitmap(
+      isBlackThumbnail(originalPath, () =>
         nativeImage
           .createFromBuffer(jpeg)
           .resize({ width: 32, quality: "good" })
