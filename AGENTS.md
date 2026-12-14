@@ -39,6 +39,8 @@ only for a new module. Terms follow `GLOSSARY.md`.
   views); its DOM-free rules (applying the page's edits, when Save is enabled)
   are in `edited-config.ts`. `tree.ts` is the sidebar folder tree. `paths.ts` and
   `recent-folders.ts` hold the DOM-free path and Recent folders rules.
+  `opening.ts` holds the DOM-free rules for opening a folder (provisional
+  content folder, re-rooting, revert on a failed read).
   `thumbnails.ts` shows cached thumbnails, then refreshes them in the
   background; `folder-tiles.ts` reads a photo folder's four tiles;
   `video-frame.ts` picks a video frame that isn't black and sizes the capture.

@@ -7,6 +7,7 @@ import {
   renderConfigPage,
 } from "./config.js";
 import { hideEditorMessage, showEditorMessage } from "./editor-message.js";
+import { failOpening, finishOpening, startOpening } from "./opening.js";
 import {
   showErrorAlert,
   showSuccessAlert,
@@ -25,7 +26,6 @@ import {
 } from "./recent-folders.js";
 import {
   baseName,
-  chooseContentFolder,
   folderKey,
   isInside,
   normalizeFolderPath,
@@ -585,53 +585,44 @@ async function openFolder(path: string, force = false): Promise<OpenResult> {
   return "opened";
 }
 
-// The sidebar follows the click before anything is read: the folder is selected, and when it is
-// outside the content folder it becomes the content folder for now. The base preset decides
-// later whether the content folder is the folder above.
+// The sidebar follows the click before anything is read
 function showSelectionAtOnce(folder: string, token: number) {
-  if (contentFolder && isInside(folder, contentFolder)) {
+  const start = startOpening({ contentFolder, provisionalRoot }, folder);
+  provisionalRoot = start.provisionalRoot;
+  if (!start.showAsRoot) {
     tree.select(folder);
     void tree.reveal(folder).then(() => {
       if (token === loadToken) tree.select(folder);
     });
     return;
   }
-  provisionalRoot = folder;
   setContentFolder(folder);
   tree.select(folder);
 }
 
 // A folder that could not be read leaves the sidebar as it was
 function restoreAfterFailedOpen(previousRoot: string) {
-  if (provisionalRoot) {
-    provisionalRoot = "";
-    setContentFolder(previousRoot);
-    void showInTree(currentFolder, previousRoot);
+  const fail = failOpening({ contentFolder, provisionalRoot }, previousRoot);
+  provisionalRoot = fail.provisionalRoot;
+  if (fail.restoreRoot !== null) {
+    setContentFolder(fail.restoreRoot);
+    void showInTree(currentFolder, fail.restoreRoot);
     return;
   }
   tree.select(currentFolder);
 }
 
 function showFolder(folder: string, state: FolderView) {
-  // A playlist opens with the folder holding its base preset, so the days of an event are
-  // beside the day that was opened
-  const root = chooseContentFolder(folder, state);
-  const isOutside = !contentFolder || !isInside(folder, contentFolder);
-  const isShownProvisionally = provisionalRoot !== "";
-  const rootChanged =
-    isOutside ||
-    (isShownProvisionally &&
-      folderKey(folder) === folderKey(contentFolder) &&
-      folderKey(root) !== folderKey(contentFolder));
-  provisionalRoot = "";
-
-  if (rootChanged) {
-    setContentFolder(
-      root,
-      state.hasConfig && folderKey(root) === folderKey(folder),
-    );
+  const finish = finishOpening(
+    { contentFolder, provisionalRoot },
+    folder,
+    state,
+  );
+  provisionalRoot = finish.provisionalRoot;
+  if (finish.rootChanged) {
+    setContentFolder(finish.contentFolder, finish.isPlaylist);
   }
-  if (isOutside || isShownProvisionally) {
+  if (finish.recordRecent) {
     saveRecentFolders(
       addRecent(
         recentFolders,
@@ -652,7 +643,7 @@ function showFolder(folder: string, state: FolderView) {
   tree.markPlaylist(folder, state.hasConfig);
   tree.select(folder);
   updateDirtyDot();
-  if (rootChanged) void showInTree(folder, contentFolder);
+  if (finish.rootChanged) void showInTree(folder, contentFolder);
   else void tree.reveal(folder).then(() => tree.select(folder));
 }
 
