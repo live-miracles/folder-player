@@ -68,3 +68,26 @@ test("a thumbnail that takes too long fails and its helper is replaced", async (
   assert.equal((await next).toString(), "next");
   maker.stop();
 });
+
+test("a failed thumbnail is tried again, and fails only after the last try", async () => {
+  let calls = 0;
+  const flaky: Helper = {
+    make: () =>
+      ++calls < 3
+        ? Promise.reject(new Error("transient"))
+        : Promise.resolve(Buffer.from("ok")),
+    kill: () => {},
+  };
+  const maker = createThumbnailMaker({
+    start: () => flaky,
+    helpers: 1,
+    timeoutMs: 1000,
+  });
+  assert.equal((await maker.make("a", 480)).toString(), "ok");
+  assert.equal(calls, 3);
+
+  calls = -10;
+  await assert.rejects(maker.make("b", 480), /transient/);
+  assert.equal(calls, -7);
+  maker.stop();
+});

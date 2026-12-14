@@ -23,7 +23,13 @@ export type ThumbnailMaker = {
   stop(): void;
 };
 
+// Windows sometimes fails a thumbnail that works a moment later ("Failed to get thumbnail
+// from local thumbnail cache reference"), mostly when several are being made, so a failure
+// is tried again before it counts
+const ATTEMPTS = 3;
+
 type Job = {
+  tries?: number;
   path: string;
   size: number;
   resolve: (jpeg: Buffer) => void;
@@ -54,8 +60,13 @@ export function createThumbnailMaker(deps: ThumbnailMakerDeps): ThumbnailMaker {
       (error: unknown) => {
         if (over) return;
         clearTimeout(timer);
-        job.reject(error instanceof Error ? error : new Error(String(error)));
+        job.tries = (job.tries ?? 0) + 1;
         // A failure of one file leaves the helper fit for the next
+        if (job.tries < ATTEMPTS && helper.isAlive?.() !== false) {
+          run(helper, job);
+          return;
+        }
+        job.reject(error instanceof Error ? error : new Error(String(error)));
         release(helper);
       },
     );
