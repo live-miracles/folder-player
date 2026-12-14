@@ -22,10 +22,12 @@ export function startOpening(opening: Opening, folder: string) {
   };
 }
 
-// The content folder once the folder has been read: the folder the base preset chooses when the
-// folder was outside the content folder, or was itself the provisional root. recordRecent tells
-// whether the content folder is added to Recent folders (a folder opened inside a confirmed
-// content folder is not). A click on a folder inside a provisional root still records it.
+// The content folder once the folder has been read. A playlist opens with the folder holding its
+// base preset, so the days of an event are beside the day that was opened: the root changes to it
+// when the folder was outside the content folder, or was itself the provisional root.
+// recordRecent tells whether the content folder is added to Recent folders (a folder opened inside
+// a confirmed content folder is not). A click on a folder inside a provisional root still records
+// it.
 export function finishOpening(
   opening: Opening,
   folder: string,
