@@ -14,6 +14,7 @@ type Setup = {
   contentDir: string;
   made: string[];
   fail: { value: boolean };
+  black: Set<string>;
   open(): ReturnType<typeof createThumbnailCache>;
   original(name: string, size?: number, dir?: string): string;
   touch(file: string, size: number, mtimeMs?: number): void;
@@ -26,6 +27,7 @@ function setup(): Setup {
   fs.mkdirSync(contentDir);
   const made: string[] = [];
   const fail = { value: false };
+  const black = new Set<string>();
   const touch = (file: string, size: number, mtimeMs = 1_000_000) => {
     fs.writeFileSync(file, Buffer.alloc(size));
     fs.utimesSync(file, mtimeMs / 1000, mtimeMs / 1000);
@@ -36,10 +38,12 @@ function setup(): Setup {
     contentDir,
     made,
     fail,
+    black,
     open: () =>
       createThumbnailCache({
         dir: cacheDir,
         now: () => 5_000,
+        isBlackFrame: (file) => black.has(file),
         makeThumbnail: (file) => {
           made.push(file);
           return fail.value
@@ -185,4 +189,61 @@ test("a corrupt index starts an empty cache that still works", async () => {
   const second = t.open();
   assert.equal(second.lookup(file), null);
   assert.equal((await second.refresh(file)).status, "new");
+});
+
+test("a black frame is reported and not cached", async () => {
+  const t = setup();
+  const cache = t.open();
+  const file = t.original("1_a.mp4");
+  t.black.add(file);
+
+  assert.deepEqual(await cache.refresh(file), { status: "black" });
+  assert.equal(cache.lookup(file), null);
+});
+
+test("a stored frame is returned by the next lookup", async () => {
+  const t = setup();
+  const cache = t.open();
+  const file = t.original("1_a.mp4");
+  t.black.add(file);
+  await cache.refresh(file);
+
+  const stored = await cache.store(file, Buffer.from("frame-at-2s"));
+  assert.equal(stored.status, "new");
+  const hit = cache.lookup(file);
+  assert.deepEqual(fs.readFileSync(hit!.file), Buffer.from("frame-at-2s"));
+  assert.deepEqual(await cache.refresh(file), { status: "unchanged" });
+});
+
+test("a stored frame is replaced after its video changes", async () => {
+  const t = setup();
+  const cache = t.open();
+  const file = t.original("1_a.mp4", 10);
+  t.black.add(file);
+  await cache.store(file, Buffer.from("old-frame"));
+
+  t.touch(file, 20);
+  t.black.delete(file);
+  assert.equal((await cache.refresh(file)).status, "new");
+  assert.deepEqual(fs.readFileSync(cache.lookup(file)!.file), JPEG);
+});
+
+test("a changed video whose new frame is black drops its old thumbnail", async () => {
+  const t = setup();
+  const cache = t.open();
+  const file = t.original("1_a.mp4", 10);
+  await cache.refresh(file);
+
+  t.touch(file, 20);
+  t.black.add(file);
+  assert.deepEqual(await cache.refresh(file), { status: "black" });
+  assert.equal(cache.lookup(file), null);
+});
+
+test("storing a frame for a file that can't be read reports failed", async () => {
+  const t = setup();
+  const result = await t
+    .open()
+    .store(path.join(t.contentDir, "gone.mp4"), Buffer.from("x"));
+  assert.deepEqual(result, { status: "failed" });
 });

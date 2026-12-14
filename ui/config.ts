@@ -33,6 +33,7 @@ export const FILE_TYPES = {
 const ALERT = { ERROR: "error", WARNING: "warning" };
 const VIDEO_PREVIEW_FIRST_FALLBACK_SECONDS = 2;
 const VIDEO_PREVIEW_SECOND_FALLBACK_SECONDS = 5;
+const THUMBNAIL_WIDTH = 480;
 const BLACK_FRAME_LUMA_THRESHOLD = 18;
 const BLACK_FRAME_RATIO_THRESHOLD = 0.96;
 const TYPE_META: Record<string, { tag: string; label: string }> = {
@@ -159,7 +160,6 @@ function renderConfigContent() {
   finishRendering();
 
   setupCamMicLogic();
-  setupVideoPreviewFrames();
   renderDynamicIcons();
 }
 
@@ -229,6 +229,7 @@ function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
   configPreviewView.innerHTML = sections.join("");
   const drawId = editorDrawId;
   fillImageThumbnails(drawId);
+  fillVideoThumbnails(drawId);
   configPreviewView
     .querySelectorAll<HTMLElement>(".thumb-folder")
     .forEach((pane) => void fillFolderTiles(pane, drawId));
@@ -344,7 +345,6 @@ function getPreviewPaneHtml(
   hasCameraBackground: boolean,
   cameraOnTop: boolean,
 ) {
-  const src = escapeHtml(getFileUrl(file.path));
   const name = escapeHtml(getFileName(file.path));
   const previewBackgroundClass = hasCameraBackground
     ? cameraOnTop
@@ -364,8 +364,10 @@ function getPreviewPaneHtml(
   }
 
   if (file.type === FILE_TYPES.VIDEO) {
-    return `<div ${fallback} class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
-            <video src="${src}" class="config-preview-video thumb-fade max-h-full max-w-full object-contain" muted preload="metadata" playsinline></video>
+    // Like an image, a video's tile gets its thumbnail from the cache; the video itself is
+    // loaded only to capture a frame when the Windows one is black
+    return `<div ${fallback} data-video-path="${escapeHtml(file.path)}" class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
+            <img alt="${name}" class="thumb-fade max-h-full max-w-full object-contain" />
             ${placeholder}
         </div>`;
   }
@@ -490,22 +492,58 @@ function getPreviewFiles(files: ConfigFile[]) {
   return files.filter((file) => file.type !== FILE_TYPES.AUDIO);
 }
 
-function setupVideoPreviewFrames() {
-  const videos = configPreviewView.querySelectorAll<HTMLVideoElement>(
-    ".config-preview-video",
+// Fills the videos of the drawn items from the thumbnail cache. A video whose Windows
+// frame is black is opened here to pick a frame, which is then cached.
+function fillVideoThumbnails(drawId: number) {
+  const slots = Array.from(
+    configPreviewView.querySelectorAll<HTMLElement>("[data-video-path]"),
+  ).map(
+    (pane): ThumbnailSlot => ({
+      path: pane.dataset.videoPath!,
+      show: (thumbnail) =>
+        showImage(pane.querySelector("img")!, thumbnail, () =>
+          showIconInstead(pane),
+        ),
+      fail: () => showIconInstead(pane),
+      captureFrame: () => captureVideoFrame(pane.dataset.videoPath!),
+    }),
   );
+  void fillThumbnails(slots, window.api, () => drawId === editorDrawId);
+}
 
-  videos.forEach((video) => {
-    const pane = video.parentElement!;
-    video.addEventListener(
-      "loadeddata",
-      () => void updateVideoPreviewFrame(video).then(() => showThumbnail(pane)),
-      { once: true },
-    );
-    video.addEventListener("error", () => showIconInstead(pane), {
-      once: true,
+// A JPEG data URL of the video's first frame that isn't black (see updateVideoPreviewFrame),
+// or null when the video can't be read
+async function captureVideoFrame(videoPath: string): Promise<string | null> {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.preload = "metadata";
+  try {
+    await new Promise<void>((resolve, reject) => {
+      video.addEventListener("loadeddata", () => resolve(), { once: true });
+      video.addEventListener("error", () => reject(new Error("unreadable")), {
+        once: true,
+      });
+      video.src = getFileUrl(videoPath);
     });
-  });
+    await updateVideoPreviewFrame(video);
+    if (video.videoWidth === 0 || video.videoHeight === 0) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = THUMBNAIL_WIDTH;
+    canvas.height = Math.max(
+      1,
+      Math.round((video.videoHeight / video.videoWidth) * THUMBNAIL_WIDTH),
+    );
+    canvas
+      .getContext("2d")
+      ?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.8);
+  } catch {
+    return null;
+  } finally {
+    // Stops the download of the rest of the video
+    video.removeAttribute("src");
+    video.load();
+  }
 }
 
 async function updateVideoPreviewFrame(video: HTMLVideoElement) {
