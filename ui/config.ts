@@ -223,7 +223,7 @@ function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
                       )
                       .join("")}
                 </div>
-                <div class="flex min-h-11 items-center justify-end gap-1.5 overflow-x-auto border-t border-line px-3 py-2">${optionsHtml}</div>
+                <div class="flex min-h-11 items-center justify-end gap-1.5 border-t border-line px-3 py-2">${optionsHtml}</div>
             </section>`;
     },
   );
