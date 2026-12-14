@@ -51,3 +51,7 @@ _Avoid_: config, global options, home settings
 **Playlist editor**:
 The part of the window that shows the selected folder's playlist items and edits their item options.
 _Avoid_: config page, config view
+
+**Thumbnail**:
+The small picture of a playlist item's image, video, photo folder or PowerPoint shown in the playlist editor's preview view. "Preview" names only the view.
+_Avoid_: preview, preview image
