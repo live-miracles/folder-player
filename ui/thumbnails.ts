@@ -6,11 +6,15 @@ export type ThumbnailSlot = {
   show: (thumbnail: Thumbnail) => void;
   // Called when there is no thumbnail to show and none can be made
   fail: () => void;
+  // For a video: a JPEG data URL of a frame the page picks itself, used when the Windows
+  // thumbnail was all black. Null when no frame can be read.
+  captureFrame?: () => Promise<string | null>;
 };
 
 type ThumbnailApi = {
   getCachedThumbnails: (paths: string[]) => Promise<Record<string, Thumbnail>>;
   refreshThumbnail: (path: string) => Promise<ThumbnailRefresh>;
+  storeThumbnail: (path: string, frame: string) => Promise<ThumbnailRefresh>;
 };
 
 // Refreshes go to the main process a few at a time, so a big folder doesn't queue
@@ -39,6 +43,17 @@ export async function fillThumbnails(
   }
 
   const queue = [...slots];
+  const showCapturedFrame = async (slot: ThumbnailSlot) => {
+    const frame = await slot.captureFrame?.().catch(() => null);
+    const stored = frame
+      ? await api
+          .storeThumbnail(slot.path, frame)
+          .catch((): ThumbnailRefresh => ({ status: "failed" }))
+      : null;
+    if (!isStillShown()) return;
+    if (stored?.status === "new") slot.show(stored.thumbnail);
+    else slot.fail();
+  };
   const worker = async () => {
     for (let slot = queue.shift(); slot; slot = queue.shift()) {
       const result = await api
@@ -46,6 +61,7 @@ export async function fillThumbnails(
         .catch((): ThumbnailRefresh => ({ status: "failed" }));
       if (!isStillShown()) return;
       if (result.status === "new") slot.show(result.thumbnail);
+      else if (result.status === "black") await showCapturedFrame(slot);
       else if (result.status === "failed" && !cached[slot.path]) slot.fail();
     }
   };

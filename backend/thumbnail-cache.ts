@@ -9,6 +9,9 @@ export type Thumbnail = { file: string; version: number };
 export type ThumbnailRefresh =
   | { status: "unchanged" }
   | { status: "new"; thumbnail: Thumbnail }
+  // The Windows thumbnail is all black, so none is kept; the page should capture a frame
+  // itself and hand it to store()
+  | { status: "black" }
   | { status: "failed" };
 
 export type ThumbnailCacheDeps = {
@@ -17,6 +20,9 @@ export type ThumbnailCacheDeps = {
   now: () => number;
   // A JPEG of the original, about 480px on its longest edge. Rejects when it can't be made.
   makeThumbnail: (originalPath: string) => Promise<Buffer>;
+  // Whether a made thumbnail is all black (allowing for compression noise) and so
+  // not worth keeping. Without it every thumbnail is kept.
+  isBlackFrame?: (originalPath: string, jpeg: Buffer) => boolean;
 };
 
 export type ThumbnailCache = {
@@ -25,6 +31,9 @@ export type ThumbnailCache = {
   // Compares the original's size and modified time with what its thumbnail was made from,
   // and makes a new thumbnail if they differ or there is none.
   refresh(originalPath: string): Promise<ThumbnailRefresh>;
+  // Keeps a JPEG the page made (a frame of a video) as the original's thumbnail, stamped
+  // with the original's current size and modified time.
+  store(originalPath: string, jpeg: Buffer): Promise<ThumbnailRefresh>;
   // Writes the index now instead of after the short delay
   flush(): void;
 };
@@ -38,7 +47,7 @@ const INDEX_FILE = "index.json";
 const SAVE_DELAY_MS = 1000;
 
 export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
-  const { dir, now, makeThumbnail } = deps;
+  const { dir, now, makeThumbnail, isBlackFrame } = deps;
   const indexPath = path.join(dir, INDEX_FILE);
   fs.mkdirSync(dir, { recursive: true });
   const entries = readIndex(indexPath);
@@ -78,6 +87,26 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
     return use(originalPath, entry);
   }
 
+  async function keep(originalPath: string, jpeg: Buffer): Promise<Thumbnail> {
+    const { size, mtimeMs } = await fs.promises.stat(originalPath);
+    await fs.promises.writeFile(thumbnailFile(originalPath), jpeg);
+    const made: Entry = { size, mtimeMs, lastUsed: now(), version: now() };
+    entries.set(originalPath, made);
+    saveSoon();
+    return use(originalPath, made);
+  }
+
+  async function store(
+    originalPath: string,
+    jpeg: Buffer,
+  ): Promise<ThumbnailRefresh> {
+    try {
+      return { status: "new", thumbnail: await keep(originalPath, jpeg) };
+    } catch {
+      return { status: "failed" };
+    }
+  }
+
   async function refresh(originalPath: string): Promise<ThumbnailRefresh> {
     try {
       const { size, mtimeMs } = await fs.promises.stat(originalPath);
@@ -91,17 +120,19 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
         return { status: "unchanged" };
       }
       const jpeg = await makeThumbnail(originalPath);
-      await fs.promises.writeFile(thumbnailFile(originalPath), jpeg);
-      const made: Entry = { size, mtimeMs, lastUsed: now(), version: now() };
-      entries.set(originalPath, made);
-      saveSoon();
-      return { status: "new", thumbnail: use(originalPath, made) };
+      if (isBlackFrame?.(originalPath, jpeg)) {
+        // The old thumbnail is of a different file, so it must not outlive this check
+        entries.delete(originalPath);
+        saveSoon();
+        return { status: "black" };
+      }
+      return { status: "new", thumbnail: await keep(originalPath, jpeg) };
     } catch {
       return { status: "failed" };
     }
   }
 
-  return { lookup, refresh, flush };
+  return { lookup, refresh, store, flush };
 }
 
 // A missing, unreadable or damaged index starts an empty cache

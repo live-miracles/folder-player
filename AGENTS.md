@@ -27,6 +27,7 @@ only for a new module. Terms follow `GLOSSARY.md`.
 - `backend/thumbnail-cache.ts` - the only module that reads and writes the
   thumbnail cache (JPEGs and index in the app data folder); `ui/thumbnails.ts`
   is the page side: show cached thumbnails, then refresh in the background.
+  `black-frame.ts` decides when a video's Windows frame is all black.
 - `backend/base-preset.ts` - finds `base.vmix` and its `Cam` and `Mic` inputs.
   `preset-generator.ts` writes the generated vMix preset.
 - `preload/preload.ts` - exposes `window.api` to the page; keep it in step with

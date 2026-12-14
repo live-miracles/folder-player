@@ -53,6 +53,7 @@ export type Thumbnail = { file: string; version: number };
 export type ThumbnailRefresh =
   | { status: "unchanged" }
   | { status: "new"; thumbnail: Thumbnail }
+  | { status: "black" }
   | { status: "failed" };
 
 // Mirrors preload/preload.ts. The preload, backend and ui are compiled separately, so this is
@@ -77,6 +78,7 @@ export interface FolderPlayerApi {
   ): Promise<{ paths: string[]; total: number }>;
   getCachedThumbnails(paths: string[]): Promise<Record<string, Thumbnail>>;
   refreshThumbnail(path: string): Promise<ThumbnailRefresh>;
+  storeThumbnail(path: string, frame: string): Promise<ThumbnailRefresh>;
   getFolderState(folderPath: string): Promise<FolderView>;
   listSubfolders(folderPath: string): Promise<SubfolderEntry[]>;
   folderExists(folderPath: string): Promise<boolean>;

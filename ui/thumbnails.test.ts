@@ -21,8 +21,13 @@ function fakeApi(
   cached: Record<string, Thumbnail>,
   refreshed: Record<string, ThumbnailRefresh>,
   calls: string[] = [],
+  stored: Record<string, ThumbnailRefresh> = {},
 ) {
   return {
+    storeThumbnail: (path: string, frame: string) => {
+      calls.push(`store ${path} ${frame}`);
+      return Promise.resolve(stored[path] ?? { status: "failed" as const });
+    },
     getCachedThumbnails: (paths: string[]) => {
       calls.push(`lookup ${paths.join(",")}`);
       return Promise.resolve(cached);
@@ -103,4 +108,38 @@ test("nothing is drawn once the folder is no longer shown", async () => {
     () => false,
   );
   assert.deepEqual(log, []);
+});
+
+test("a black Windows frame is replaced by the captured frame, which is stored and shown", async () => {
+  const log: string[] = [];
+  const calls: string[] = [];
+  const video: ThumbnailSlot = {
+    ...slot("a.mp4", log),
+    captureFrame: () => Promise.resolve("data:image/jpeg;base64,AAAA"),
+  };
+  await fillThumbnails(
+    [video],
+    fakeApi({}, { "a.mp4": { status: "black" } }, calls, {
+      "a.mp4": { status: "new", thumbnail: thumb("a") },
+    }),
+    () => true,
+  );
+  assert.deepEqual(calls.slice(-1), [
+    "store a.mp4 data:image/jpeg;base64,AAAA",
+  ]);
+  assert.deepEqual(log, ["show a.mp4 cache/a.jpg v1"]);
+});
+
+test("a black frame that can't be captured fails the slot", async () => {
+  const log: string[] = [];
+  const video: ThumbnailSlot = {
+    ...slot("a.mp4", log),
+    captureFrame: () => Promise.resolve(null),
+  };
+  await fillThumbnails(
+    [video],
+    fakeApi({}, { "a.mp4": { status: "black" } }),
+    () => true,
+  );
+  assert.deepEqual(log, ["fail a.mp4"]);
 });

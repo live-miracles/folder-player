@@ -46,7 +46,7 @@ export function compareFiles(a: string, b: string) {
   return a.localeCompare(b);
 }
 
-function getFileType(filePath: string) {
+export function getFileType(filePath: string) {
   const IMAGE_EXT = [".jpg", ".png", ".jpeg"];
   const POWERPOINT_EXT = [".pptx"];
   const VIDEO_EXT = [

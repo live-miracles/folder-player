@@ -13,7 +13,12 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 
 import { createPresetFileRecursively } from "./preset-generator.js";
-import { getFolderPreviewImages } from "./file-manager.js";
+import { isBlackBitmap } from "./black-frame.js";
+import {
+  FILE_TYPES,
+  getFileType,
+  getFolderPreviewImages,
+} from "./file-manager.js";
 import { folderExists, getFolderView, listSubfolders } from "./config-api.js";
 import {
   createThumbnailCache,
@@ -92,6 +97,15 @@ function getThumbnailCache(): ThumbnailCache {
       if (image.isEmpty()) throw new Error("The thumbnailer made no image");
       return image.toJPEG(80);
     },
+    // Only a video's frame can be black by accident; a black image is what it is
+    isBlackFrame: (originalPath, jpeg) =>
+      getFileType(originalPath) === FILE_TYPES.VIDEO &&
+      isBlackBitmap(
+        nativeImage
+          .createFromBuffer(jpeg)
+          .resize({ width: 32, quality: "good" })
+          .toBitmap(),
+      ),
   });
   return thumbnailCache;
 }
@@ -273,6 +287,12 @@ ipcMain.handle("get-cached-thumbnails", (_, paths: string[]) => {
 });
 ipcMain.handle("refresh-thumbnail", (_, originalPath: string) =>
   getThumbnailCache().refresh(originalPath),
+);
+ipcMain.handle("store-thumbnail", (_, originalPath: string, frame: string) =>
+  getThumbnailCache().store(
+    originalPath,
+    Buffer.from(frame.slice(frame.indexOf(",") + 1), "base64"),
+  ),
 );
 ipcMain.handle("get-folder-state", async (_, folderPath) =>
   getFolderView(folderPath),
