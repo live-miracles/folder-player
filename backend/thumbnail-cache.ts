@@ -27,6 +27,9 @@ export type ThumbnailCache = {
   refresh(originalPath: string): Promise<ThumbnailRefresh>;
   // Writes the index now instead of after the short delay
   flush(): void;
+  // Removes thumbnails unused for 7 days, then the least recently used until the cache is
+  // under 500 MB, and deletes cache files the index doesn't know about.
+  sweep(): Promise<void>;
 };
 
 // What a thumbnail was made from. A different size or modified time means a new original.
@@ -36,6 +39,8 @@ type Entry = Stamp & { lastUsed: number; version: number };
 
 const INDEX_FILE = "index.json";
 const SAVE_DELAY_MS = 1000;
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_CACHE_BYTES = 500 * 1024 * 1024;
 
 export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
   const { dir, now, makeThumbnail } = deps;
@@ -101,7 +106,55 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
     }
   }
 
-  return { lookup, refresh, flush };
+  async function sweep(): Promise<void> {
+    const known = new Map<string, string>();
+    for (const originalPath of entries.keys()) {
+      known.set(path.basename(thumbnailFile(originalPath)), originalPath);
+    }
+    const sizes = new Map<string, number>();
+    for (const name of await fs.promises.readdir(dir)) {
+      if (name === INDEX_FILE) continue;
+      const originalPath = known.get(name);
+      if (originalPath === undefined) {
+        await removeFile(path.join(dir, name));
+        continue;
+      }
+      try {
+        sizes.set(
+          originalPath,
+          (await fs.promises.stat(path.join(dir, name))).size,
+        );
+      } catch {
+        // Gone already; the entry is dropped below
+      }
+    }
+    // An entry whose thumbnail is missing is of no use
+    for (const originalPath of entries.keys()) {
+      if (!sizes.has(originalPath)) entries.delete(originalPath);
+    }
+    const oldestFirst = [...entries].sort(
+      ([, a], [, b]) => a.lastUsed - b.lastUsed,
+    );
+    let total = [...sizes.values()].reduce((sum, size) => sum + size, 0);
+    for (const [originalPath, entry] of oldestFirst) {
+      const expired = now() - entry.lastUsed > MAX_AGE_MS;
+      if (!expired && total < MAX_CACHE_BYTES) break;
+      total -= sizes.get(originalPath) ?? 0;
+      entries.delete(originalPath);
+      await removeFile(thumbnailFile(originalPath));
+    }
+    flush();
+  }
+
+  return { lookup, refresh, flush, sweep };
+}
+
+async function removeFile(file: string): Promise<void> {
+  try {
+    await fs.promises.rm(file, { force: true });
+  } catch (error) {
+    console.warn("Could not remove a cached thumbnail:", error);
+  }
 }
 
 // A missing, unreadable or damaged index starts an empty cache

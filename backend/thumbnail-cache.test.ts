@@ -186,3 +186,97 @@ test("a corrupt index starts an empty cache that still works", async () => {
   assert.equal(second.lookup(file), null);
   assert.equal((await second.refresh(file)).status, "new");
 });
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MB = 1024 * 1024;
+
+// A cache whose clock the test moves, to cover the sweep
+function sweepSetup() {
+  const s = setup();
+  const clock = { now: 0 };
+  const cache = createThumbnailCache({
+    dir: s.cacheDir,
+    now: () => clock.now,
+    makeThumbnail: () => Promise.resolve(JPEG),
+  });
+  const cached = (file: string) =>
+    fs.readdirSync(s.cacheDir).includes(thumbnailName(cache, file));
+  return { ...s, clock, cache, cached };
+}
+
+// The cache names thumbnails itself, so find one by its picture file
+function thumbnailName(
+  cache: ReturnType<typeof createThumbnailCache>,
+  originalPath: string,
+): string {
+  const thumbnail = cache.lookup(originalPath);
+  return thumbnail ? path.basename(thumbnail.file) : "";
+}
+
+test("the sweep removes a thumbnail not used for more than 7 days", async () => {
+  const s = sweepSetup();
+  const file = s.original("old.png");
+  await s.cache.refresh(file);
+  const jpg = s.cache.lookup(file)!.file;
+  s.clock.now = 7 * DAY_MS + 1;
+  await s.cache.sweep();
+  assert.equal(fs.existsSync(jpg), false);
+  s.clock.now += 1;
+  assert.equal(s.cache.lookup(file), null);
+});
+
+test("the sweep keeps a thumbnail used within 7 days", async () => {
+  const s = sweepSetup();
+  const file = s.original("recent.png");
+  await s.cache.refresh(file);
+  const jpg = s.cache.lookup(file)!.file;
+  s.clock.now = 6 * DAY_MS;
+  await s.cache.sweep();
+  assert.equal(fs.existsSync(jpg), true);
+});
+
+test("a look up counts as use, so a folder opened daily keeps its thumbnails", async () => {
+  const s = sweepSetup();
+  const file = s.original("daily.png");
+  await s.cache.refresh(file);
+  s.clock.now = 6 * DAY_MS;
+  s.cache.lookup(file);
+  s.clock.now = 12 * DAY_MS;
+  await s.cache.sweep();
+  assert.notEqual(s.cache.lookup(file), null);
+});
+
+test("the sweep removes the least recently used thumbnails until the cache is under 500 MB", async () => {
+  const s = sweepSetup();
+  const files = ["a.png", "b.png", "c.png"].map((name) => s.original(name));
+  for (const [i, file] of files.entries()) {
+    s.clock.now = i * 1000;
+    await s.cache.refresh(file);
+    // Sparse file: reports 300 MB without using the disk
+    fs.truncateSync(s.cache.lookup(file)!.file, 300 * MB);
+  }
+  s.clock.now = 5000;
+  await s.cache.sweep();
+  assert.equal(s.cache.lookup(files[0]), null);
+  assert.equal(s.cache.lookup(files[1]), null);
+  assert.notEqual(s.cache.lookup(files[2]), null);
+});
+
+test("the sweep removes cache files the index doesn't know about", async () => {
+  const s = sweepSetup();
+  const file = s.original("known.png");
+  await s.cache.refresh(file);
+  const stray = path.join(s.cacheDir, "stray.jpg");
+  fs.writeFileSync(stray, "x");
+  await s.cache.sweep();
+  assert.equal(fs.existsSync(stray), false);
+  assert.notEqual(s.cache.lookup(file), null);
+});
+
+test("the sweep keeps the index file", async () => {
+  const s = sweepSetup();
+  await s.cache.refresh(s.original("x.png"));
+  s.cache.flush();
+  await s.cache.sweep();
+  assert.equal(fs.existsSync(path.join(s.cacheDir, "index.json")), true);
+});
