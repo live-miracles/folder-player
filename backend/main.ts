@@ -25,6 +25,11 @@ import {
   createThumbnailCache,
   type ThumbnailCache,
 } from "./thumbnail-cache.js";
+import { startThumbnailHelper } from "./thumbnail-helper-process.js";
+import {
+  createThumbnailMaker,
+  type ThumbnailMaker,
+} from "./thumbnail-maker.js";
 import { writeConfig, type ItemOptions } from "./config-file.js";
 import {
   findSavedDisplay,
@@ -91,22 +96,20 @@ let thumbnailCache: ThumbnailCache | undefined;
 // listing included), so give the pool room. It starts on the first file call, after this.
 process.env.UV_THREADPOOL_SIZE ??= "16";
 
-// Windows reads a lot of each video to thumbnail it, and a few at once saturate a network
-// share, so every other read on it crawls. Two at a time leaves room for the rest.
+// Windows makes a thumbnail on the calling thread, and for a video on a network share that
+// can take minutes, so it is done in helper processes, two at a time. That also leaves the
+// share room for everything else.
 const THUMBNAILS_AT_ONCE = 2;
-let thumbnailsRunning = 0;
-const thumbnailsWaiting: (() => void)[] = [];
-async function oneThumbnailAtATime<T>(job: () => Promise<T>): Promise<T> {
-  if (thumbnailsRunning >= THUMBNAILS_AT_ONCE) {
-    await new Promise<void>((go) => thumbnailsWaiting.push(go));
-  }
-  thumbnailsRunning++;
-  try {
-    return await job();
-  } finally {
-    thumbnailsRunning--;
-    thumbnailsWaiting.shift()?.();
-  }
+const THUMBNAIL_TIMEOUT_MS = 3 * 60 * 1000;
+let thumbnailMaker: ThumbnailMaker | undefined;
+
+function getThumbnailMaker(): ThumbnailMaker {
+  thumbnailMaker ??= createThumbnailMaker({
+    helpers: THUMBNAILS_AT_ONCE,
+    timeoutMs: THUMBNAIL_TIMEOUT_MS,
+    start: () => startThumbnailHelper(app.isPackaged ? null : app.getAppPath()),
+  });
+  return thumbnailMaker;
 }
 
 // Made on first use, once the app is ready and its data folder is known
@@ -115,14 +118,7 @@ function getThumbnailCache(): ThumbnailCache {
     dir: path.join(app.getPath("userData"), "thumbnails"),
     now: Date.now,
     makeThumbnail: (originalPath) =>
-      oneThumbnailAtATime(async () => {
-        const image = await nativeImage.createThumbnailFromPath(originalPath, {
-          width: THUMBNAIL_SIZE,
-          height: THUMBNAIL_SIZE,
-        });
-        if (image.isEmpty()) throw new Error("The thumbnailer made no image");
-        return image.toJPEG(80);
-      }),
+      getThumbnailMaker().make(originalPath, THUMBNAIL_SIZE),
     isBlackFrame: (originalPath, jpeg) =>
       isBlackThumbnail(originalPath, () =>
         nativeImage
@@ -134,7 +130,10 @@ function getThumbnailCache(): ThumbnailCache {
   return thumbnailCache;
 }
 
-app.on("before-quit", () => thumbnailCache?.flush());
+app.on("before-quit", () => {
+  thumbnailCache?.flush();
+  thumbnailMaker?.stop();
+});
 
 function getWindowStatePath(): string {
   return path.join(app.getPath("userData"), "window-state.json");

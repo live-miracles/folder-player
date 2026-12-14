@@ -28,7 +28,11 @@ only for a new module. Terms follow `GLOSSARY.md`.
   names. `playlist.ts` combines the files sharing a key into playlist items
   (input, overlay, layers).
 - `backend/thumbnail-cache.ts` - the only module that reads and writes the
-  thumbnail cache (JPEGs and index in the app data folder). `black-frame.ts`
+  thumbnail cache (JPEGs and index in the app data folder). Windows makes a
+  thumbnail on the calling thread, so `thumbnail-maker.ts` has helper
+  processes (`thumbnail-helper-process.ts` starts the app again with
+  `--thumbnail-helper`; `launch.ts`, the entry point, runs `thumbnail-helper.ts`
+  for it instead of `main.ts`) make them, never the main process. `black-frame.ts`
   decides when a video's Windows frame is all black.
 - `backend/base-preset.ts` - finds `base.vmix` and its `Cam` and `Mic` inputs.
   `preset-generator.ts` writes the generated vMix preset.

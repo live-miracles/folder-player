@@ -2,7 +2,7 @@
   "name": "vmix-folder-player",
   "version": "7.2.1",
   "description": "Turn a folder of numbered media files into a ready-to-open vMix preset.",
-  "main": "dist/main.js",
+  "main": "dist/launch.js",
   "scripts": {
     "build": "npm run build:css && tsc -p backend && tsc -p preload && tsc -p ui",
     "build:css": "npx tailwindcss -i ./ui/input.css -o ./ui/dist/output.css",
