@@ -1,3 +1,4 @@
+import { loadFolderTiles } from "./folder-tiles.js";
 import { hideEditorMessage, showEditorMessage } from "./editor-message.js";
 import { escapeHtml, getAlertItemHtml, getReportSummaryHtml } from "./utils.js";
 import type { Alert, FolderView, ItemOptions, PlaylistItem } from "./types.js";
@@ -40,7 +41,9 @@ const OPTION_META: Record<string, { icon: string; label: string }> = {
   loop: { icon: "repeat", label: "Loop" },
 };
 
-type FolderPreview = { paths: string[]; total: number };
+// Counts each time the editor is drawn, so a photo folder read that finishes after the
+// user moved on can tell it is out of date.
+let editorDrawId = 0;
 type ConfigState = FolderView;
 type ConfigFile = PlaylistItem["files"][number];
 
@@ -85,6 +88,7 @@ export function clearConfigPage() {
   currentConfigState = null;
   shownConfig = undefined;
   isRendering = false;
+  editorDrawId++;
   configTable.innerHTML = "";
   configPreviewView.innerHTML = "";
   for (const element of [
@@ -104,6 +108,7 @@ export function clearConfigPage() {
 function renderConfigContent() {
   if (!currentConfigState) return;
 
+  editorDrawId++;
   configTable.innerHTML = "";
   configPreviewView.innerHTML = "";
 
@@ -142,12 +147,9 @@ function renderConfigContent() {
 
   isRendering = true;
   updateSaveButton();
-  if (configViewMode === "preview")
-    void renderPreviewConfig(configMap).then(finishRendering);
-  else {
-    renderListConfig(configMap);
-    finishRendering();
-  }
+  if (configViewMode === "preview") renderPreviewConfig(configMap);
+  else renderListConfig(configMap);
+  finishRendering();
 
   setupCamMicLogic();
   setupVideoPreviewFrames();
@@ -183,25 +185,14 @@ function renderListConfig(configMap: Map<string, ItemOptions>) {
   configTable.innerHTML = html;
 }
 
-async function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
-  const sections = await Promise.all(
-    currentConfigState!.items.map(async ({ key, files, cameraOnTop }) => {
+function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
+  const sections = currentConfigState!.items.map(
+    ({ key, files, cameraOnTop }) => {
       const types = files.map((f) => f.type);
       const item = configMap.get(key)!;
       const optionsHtml = getOptionsHtml(key, types, item);
       const previewFiles = getPreviewFiles(files);
       const hasCameraBackground = item.cam;
-
-      const folderPreviews = await Promise.all(
-        files.map(async (file) => {
-          if (file.type !== FILE_TYPES.FOLDER) return null;
-          try {
-            return await window.api.getFolderPreviewImages(file.path);
-          } catch {
-            return null;
-          }
-        }),
-      );
 
       // Like a vMix input tile: a title bar (number and name) coloured by the first file's
       // type, the thumbnail, then the option buttons underneath.
@@ -219,20 +210,21 @@ async function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
                           file,
                           hasCameraBackground,
                           cameraOnTop,
-                          folderPreviews[files.indexOf(file)],
                         ),
                       )
                       .join("")}
                 </div>
                 <div class="flex min-h-11 items-center justify-end gap-1.5 overflow-x-auto border-t border-line px-3 py-2">${optionsHtml}</div>
             </section>`;
-    }),
+    },
   );
 
   configPreviewView.innerHTML = sections.join("");
-  setupCamMicLogic();
-  setupVideoPreviewFrames();
-  renderDynamicIcons();
+  watchPreviewImages();
+  const drawId = editorDrawId;
+  configPreviewView
+    .querySelectorAll<HTMLElement>(".thumb-folder")
+    .forEach((pane) => void fillFolderTiles(pane, drawId));
 }
 
 function getOptionsHtml(key: string, types: string[], item: ItemOptions) {
@@ -344,7 +336,6 @@ function getPreviewPaneHtml(
   file: ConfigFile,
   hasCameraBackground: boolean,
   cameraOnTop: boolean,
-  folderPreview?: FolderPreview | null,
 ) {
   const src = escapeHtml(getFileUrl(file.path));
   const name = escapeHtml(getFileName(file.path));
@@ -353,38 +344,102 @@ function getPreviewPaneHtml(
       ? "config-camera-preview-overlay"
       : "config-camera-preview-bg"
     : "bg-black";
+  // What a tile falls back to when its thumbnail can't be shown
+  const fallback = `data-file-type="${escapeHtml(file.type)}" data-file-name="${name}"`;
+  const placeholder = '<div class="thumb-placeholder"></div>';
 
   if (file.type === FILE_TYPES.IMAGE) {
-    return `<div class="config-preview-media-pane aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
-            <img src="${src}" alt="${name}" class="max-h-full max-w-full object-contain" loading="lazy" />
+    return `<div ${fallback} class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
+            <img src="${src}" alt="${name}" class="thumb-fade max-h-full max-w-full object-contain" loading="lazy" />
+            ${placeholder}
         </div>`;
   }
 
   if (file.type === FILE_TYPES.VIDEO) {
-    return `<div class="config-preview-media-pane aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
-            <video src="${src}" class="config-preview-video max-h-full max-w-full object-contain" muted preload="metadata" playsinline></video>
+    return `<div ${fallback} class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
+            <video src="${src}" class="config-preview-video thumb-fade max-h-full max-w-full object-contain" muted preload="metadata" playsinline></video>
+            ${placeholder}
         </div>`;
   }
 
-  if (file.type === FILE_TYPES.FOLDER && folderPreview?.paths.length) {
-    const remaining = folderPreview.total - folderPreview.paths.length;
-    return `<div class="grid aspect-video grid-cols-2 grid-rows-2 ${previewBackgroundClass}">
-            ${Array.from({ length: 4 }, (_, index) => {
-              const imagePath = folderPreview.paths[index];
-              if (!imagePath) return "<div></div>";
-
-              return `<div class="relative min-h-0 overflow-hidden">
-                    <img src="${escapeHtml(getFileUrl(imagePath))}" alt="" class="h-full w-full object-cover" loading="lazy" />
-                    ${index === 3 && remaining > 0 ? `<div class="absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-semibold text-white">+${remaining}</div>` : ""}
-                </div>`;
-            }).join("")}
+  if (file.type === FILE_TYPES.FOLDER) {
+    // The four tiles are filled in once the folder has been read
+    return `<div ${fallback} data-folder-path="${escapeHtml(file.path)}" class="thumb-folder config-preview-media-pane grid aspect-video grid-cols-2 grid-rows-2 ${previewBackgroundClass}">
+            ${Array.from({ length: 4 }, () => `<div class="thumb relative min-h-0 overflow-hidden">${placeholder}</div>`).join("")}
         </div>`;
   }
 
+  return getIconTileHtml(file.type, name);
+}
+
+function getIconTileHtml(type: string, escapedName: string) {
   return `<div class="aspect-video flex flex-col items-center justify-center gap-2 bg-surface-2 p-3 text-ink-faint">
-        <i data-lucide="${getPreviewIcon(file.type)}" class="h-10 w-10 stroke-[1.5]"></i>
-        <span class="max-w-full truncate text-xs">${name}</span>
+        <i data-lucide="${getPreviewIcon(type)}" class="h-10 w-10 stroke-[1.5]"></i>
+        <span class="max-w-full truncate text-xs">${escapedName}</span>
     </div>`;
+}
+
+// Swaps a tile whose thumbnail can't be shown for today's icon
+function showIconInstead(pane: HTMLElement) {
+  pane.outerHTML = getIconTileHtml(
+    pane.dataset.fileType ?? "",
+    pane.dataset.fileName ?? "",
+  );
+  renderDynamicIcons();
+}
+
+// Fades a thumbnail in over its placeholder
+function showThumbnail(cell: Element) {
+  cell.classList.add("is-ready");
+}
+
+function watchPreviewImages() {
+  configPreviewView
+    .querySelectorAll<HTMLImageElement>(".thumb > img")
+    .forEach((img) =>
+      watchImage(img, () => showIconInstead(img.parentElement!)),
+    );
+}
+
+function watchImage(img: HTMLImageElement, onFailure: () => void) {
+  const cell = img.parentElement!;
+  const done = () => (img.naturalWidth > 0 ? showThumbnail(cell) : onFailure());
+  img.addEventListener("load", done, { once: true });
+  img.addEventListener("error", onFailure, { once: true });
+  if (img.complete) done();
+}
+
+async function fillFolderTiles(pane: HTMLElement, drawId: number) {
+  const tiles = await loadFolderTiles(
+    () => window.api.getFolderPreviewImages(pane.dataset.folderPath!),
+    () => drawId === editorDrawId,
+  );
+  // A drawing that was replaced has nothing left to fill
+  if (drawId !== editorDrawId) return;
+  if (!tiles) {
+    showIconInstead(pane);
+    return;
+  }
+
+  Array.from(pane.children).forEach((cell, index) => {
+    const imagePath = tiles.paths[index];
+    if (!imagePath) {
+      showThumbnail(cell);
+      return;
+    }
+    const img = document.createElement("img");
+    img.alt = "";
+    img.className = "thumb-fade h-full w-full object-cover";
+    img.src = getFileUrl(imagePath);
+    cell.prepend(img);
+    if (index === 3 && tiles.remaining > 0) {
+      cell.insertAdjacentHTML(
+        "beforeend",
+        `<div class="thumb-count absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-semibold text-white">+${tiles.remaining}</div>`,
+      );
+    }
+    watchImage(img, () => showThumbnail(cell));
+  });
 }
 
 function getPreviewFiles(files: ConfigFile[]) {
@@ -405,13 +460,15 @@ function setupVideoPreviewFrames() {
   );
 
   videos.forEach((video) => {
+    const pane = video.parentElement!;
     video.addEventListener(
       "loadeddata",
-      () => void updateVideoPreviewFrame(video),
-      {
-        once: true,
-      },
+      () => void updateVideoPreviewFrame(video).then(() => showThumbnail(pane)),
+      { once: true },
     );
+    video.addEventListener("error", () => showIconInstead(pane), {
+      once: true,
+    });
   });
 }
 

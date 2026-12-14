@@ -1046,3 +1046,26 @@
   z-index: 1;
   pointer-events: none;
 }
+
+/* Thumbnails fade in over a neutral placeholder once they are ready. */
+.thumb-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--color-surface-2);
+  transition: opacity 0.25s ease;
+}
+
+.thumb-fade {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.is-ready > .thumb-fade {
+  opacity: 1;
+}
+
+.is-ready > .thumb-placeholder {
+  opacity: 0;
+}
