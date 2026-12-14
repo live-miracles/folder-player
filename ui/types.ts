@@ -48,6 +48,13 @@ export type PresetReport = {
   playlist: boolean;
 };
 
+// Mirrors Thumbnail and ThumbnailRefresh in backend/thumbnail-cache.ts
+export type Thumbnail = { file: string; version: number };
+export type ThumbnailRefresh =
+  | { status: "unchanged" }
+  | { status: "new"; thumbnail: Thumbnail }
+  | { status: "failed" };
+
 // Mirrors preload/preload.ts. The preload, backend and ui are compiled separately, so this is
 // kept in step by hand; keep the channel list there and here the same.
 export interface FolderPlayerApi {
@@ -68,6 +75,8 @@ export interface FolderPlayerApi {
   getFolderPreviewImages(
     folderPath: string,
   ): Promise<{ paths: string[]; total: number }>;
+  getCachedThumbnails(paths: string[]): Promise<Record<string, Thumbnail>>;
+  refreshThumbnail(path: string): Promise<ThumbnailRefresh>;
   getFolderState(folderPath: string): Promise<FolderView>;
   listSubfolders(folderPath: string): Promise<SubfolderEntry[]>;
   folderExists(folderPath: string): Promise<boolean>;

@@ -24,6 +24,9 @@ only for a new module. Terms follow `GLOSSARY.md`.
 - `backend/file-manager.ts` - lists a folder's media and reads keys from file
   names. `playlist.ts` combines the files sharing a key into playlist items
   (input, overlay, layers).
+- `backend/thumbnail-cache.ts` - the only module that reads and writes the
+  thumbnail cache (JPEGs and index in the app data folder); `ui/thumbnails.ts`
+  is the page side: show cached thumbnails, then refresh in the background.
 - `backend/base-preset.ts` - finds `base.vmix` and its `Cam` and `Mic` inputs.
   `preset-generator.ts` writes the generated vMix preset.
 - `preload/preload.ts` - exposes `window.api` to the page; keep it in step with
