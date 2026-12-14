@@ -228,8 +228,7 @@ function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
 
   configPreviewView.innerHTML = sections.join("");
   const drawId = editorDrawId;
-  fillImageThumbnails(drawId);
-  fillVideoThumbnails(drawId);
+  fillTileThumbnails(drawId);
   configPreviewView
     .querySelectorAll<HTMLElement>(".thumb-folder")
     .forEach((pane) => void fillFolderTiles(pane, drawId));
@@ -355,9 +354,10 @@ function getPreviewPaneHtml(
   const fallback = `data-file-type="${escapeHtml(file.type)}" data-file-name="${name}"`;
   const placeholder = '<div class="thumb-placeholder"></div>';
 
-  if (file.type === FILE_TYPES.IMAGE) {
-    // The img gets its thumbnail from the cache, never the original
-    return `<div ${fallback} data-image-path="${escapeHtml(file.path)}" class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
+  if (file.type === FILE_TYPES.IMAGE || file.type === FILE_TYPES.POWERPOINT) {
+    // The img gets its thumbnail from the cache, never the original. For a PowerPoint
+    // that is its first slide, where this PC can render one; otherwise the icon shows.
+    return `<div ${fallback} data-thumb-path="${escapeHtml(file.path)}" class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
             <img alt="${name}" class="thumb-fade max-h-full max-w-full object-contain" />
             ${placeholder}
         </div>`;
@@ -366,7 +366,7 @@ function getPreviewPaneHtml(
   if (file.type === FILE_TYPES.VIDEO) {
     // Like an image, a video's tile gets its thumbnail from the cache; the video itself is
     // loaded only to capture a frame when the Windows one is black
-    return `<div ${fallback} data-video-path="${escapeHtml(file.path)}" class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
+    return `<div ${fallback} data-thumb-path="${escapeHtml(file.path)}" class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
             <img alt="${name}" class="thumb-fade max-h-full max-w-full object-contain" />
             ${placeholder}
         </div>`;
@@ -407,18 +407,23 @@ function getThumbnailUrl(thumbnail: Thumbnail) {
   return `${getFileUrl(thumbnail.file)}?v=${thumbnail.version}`;
 }
 
-// Fills the images of the drawn items from the thumbnail cache, in one lookup
-function fillImageThumbnails(drawId: number) {
+// Fills the images, PowerPoints and videos of the drawn items from the thumbnail cache, in
+// one lookup. A video whose Windows frame is black is opened here to pick a frame, which
+// is then cached.
+function fillTileThumbnails(drawId: number) {
   const slots = Array.from(
-    configPreviewView.querySelectorAll<HTMLElement>("[data-image-path]"),
+    configPreviewView.querySelectorAll<HTMLElement>("[data-thumb-path]"),
   ).map(
     (pane): ThumbnailSlot => ({
-      path: pane.dataset.imagePath!,
+      path: pane.dataset.thumbPath!,
       show: (thumbnail) =>
         showImage(pane.querySelector("img")!, thumbnail, () =>
           showIconInstead(pane),
         ),
       fail: () => showIconInstead(pane),
+      ...(pane.dataset.fileType === FILE_TYPES.VIDEO && {
+        captureFrame: () => captureVideoFrame(pane.dataset.thumbPath!),
+      }),
     }),
   );
   void fillThumbnails(slots, window.api, () => drawId === editorDrawId);
@@ -490,25 +495,6 @@ function getPreviewFiles(files: ConfigFile[]) {
 
   if (!hasVisual) return files;
   return files.filter((file) => file.type !== FILE_TYPES.AUDIO);
-}
-
-// Fills the videos of the drawn items from the thumbnail cache. A video whose Windows
-// frame is black is opened here to pick a frame, which is then cached.
-function fillVideoThumbnails(drawId: number) {
-  const slots = Array.from(
-    configPreviewView.querySelectorAll<HTMLElement>("[data-video-path]"),
-  ).map(
-    (pane): ThumbnailSlot => ({
-      path: pane.dataset.videoPath!,
-      show: (thumbnail) =>
-        showImage(pane.querySelector("img")!, thumbnail, () =>
-          showIconInstead(pane),
-        ),
-      fail: () => showIconInstead(pane),
-      captureFrame: () => captureVideoFrame(pane.dataset.videoPath!),
-    }),
-  );
-  void fillThumbnails(slots, window.api, () => drawId === editorDrawId);
 }
 
 // A JPEG data URL of the video's first frame that isn't black (see updateVideoPreviewFrame),

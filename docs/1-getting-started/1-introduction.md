@@ -22,8 +22,10 @@ number them in the order they should play, and the app generates a vMix preset f
    example, to put the host on camera over a lower-third image), and set loop, volume or
    slideshow time (see [Item options](../2-content-folder/2-options.md)). Switch to the
    preview view to see each item's media at a glance. Thumbnails of images, photo
-   folders and videos are kept on this PC, so a folder you opened recently shows them at once, and
-   a picture or video you replace on a share updates on its own a moment later.
+   folders, videos and PowerPoint first slides (on a PC with Office or a viewer installed;
+   otherwise the PowerPoint icon shows) are kept on this PC, so a folder you opened
+   recently shows them at once, and a picture, video or deck you replace on a share
+   updates on its own a moment later.
 
    ![The playlist editor in preview view: a card with a thumbnail for every playlist item](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-config-preview.png)
 
