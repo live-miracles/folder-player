@@ -400,14 +400,24 @@
     opacity: 0.6;
   }
   /* While a folder is read, grey rows stand in for the editor; the sidebar stays usable */
-  #editor-skeleton {
+  #editor-skeleton,
+  #editor-skeleton .skeleton-list,
+  #editor-skeleton .skeleton-preview {
     display: none;
   }
   #config-page.is-loading #editor-skeleton {
+    display: block;
+  }
+  #config-page[data-view="list"] #editor-skeleton .skeleton-list {
     display: flex;
   }
+  #config-page[data-view="preview"] #editor-skeleton .skeleton-preview {
+    display: grid;
+  }
+  /* !important: utility classes such as block and flex would otherwise keep the old editor
+     showing under the skeleton */
   #config-page.is-loading #editor-scroll > :not(#editor-skeleton) {
-    display: none;
+    display: none !important;
   }
 
   /* ---------- Buttons ---------- */

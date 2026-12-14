@@ -80,6 +80,7 @@ let isRendering = false;
 
 let currentConfigState: ConfigState | null = null;
 let configViewMode = readConfigViewMode(localStorage);
+showViewModeOnPage();
 
 // Shows a folder in the editor. title is what the header calls it.
 export function renderConfigPage(state: ConfigState, title: string) {
@@ -778,7 +779,13 @@ function setConfigViewMode(mode: ConfigViewMode) {
   renderConfigContent();
 }
 
+// The page's loading skeleton takes the shape of the view that is open
+function showViewModeOnPage() {
+  document.getElementById("config-page")!.dataset.view = configViewMode;
+}
+
 function updateConfigViewButtons() {
+  showViewModeOnPage();
   configListViewBtn.classList.toggle("is-active", configViewMode === "list");
   configPreviewViewBtn.classList.toggle(
     "is-active",
