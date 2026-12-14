@@ -21,8 +21,8 @@ export type ThumbnailCacheDeps = {
   // A JPEG of the original, about 480px on its longest edge. Rejects when it can't be made.
   makeThumbnail: (originalPath: string) => Promise<Buffer>;
   // Whether a made thumbnail is all black (allowing for compression noise) and so
-  // not worth keeping. Without it every thumbnail is kept.
-  isBlackFrame?: (originalPath: string, jpeg: Buffer) => boolean;
+  // not worth keeping
+  isBlackFrame: (originalPath: string, jpeg: Buffer) => boolean;
 };
 
 export type ThumbnailCache = {
@@ -57,6 +57,10 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
   fs.mkdirSync(dir, { recursive: true });
   const entries = readIndex(indexPath);
   let saveTimer: NodeJS.Timeout | null = null;
+  // Versions only ever go up, even when the clock hasn't moved between two replacements
+  let lastVersion = Math.max(0, ...[...entries.values()].map((e) => e.version));
+  // Thumbnail files being written, which the sweep must not take for strays
+  const writing = new Set<string>();
 
   const thumbnailFile = (originalPath: string) =>
     path.join(
@@ -94,11 +98,23 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
 
   async function keep(originalPath: string, jpeg: Buffer): Promise<Thumbnail> {
     const { size, mtimeMs } = await fs.promises.stat(originalPath);
-    await fs.promises.writeFile(thumbnailFile(originalPath), jpeg);
-    const made: Entry = { size, mtimeMs, lastUsed: now(), version: now() };
-    entries.set(originalPath, made);
-    saveSoon();
-    return use(originalPath, made);
+    const file = thumbnailFile(originalPath);
+    writing.add(path.basename(file));
+    try {
+      await fs.promises.writeFile(file, jpeg);
+      lastVersion = Math.max(now(), lastVersion + 1);
+      const made: Entry = {
+        size,
+        mtimeMs,
+        lastUsed: now(),
+        version: lastVersion,
+      };
+      entries.set(originalPath, made);
+      saveSoon();
+      return use(originalPath, made);
+    } finally {
+      writing.delete(path.basename(file));
+    }
   }
 
   async function store(
@@ -125,7 +141,7 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
         return { status: "unchanged" };
       }
       const jpeg = await makeThumbnail(originalPath);
-      if (isBlackFrame?.(originalPath, jpeg)) {
+      if (isBlackFrame(originalPath, jpeg)) {
         // The old thumbnail is of a different file, so it must not outlive this check
         entries.delete(originalPath);
         saveSoon();
@@ -137,17 +153,28 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
     }
   }
 
+  // Thumbnails made while the sweep awaits the disk are not in its snapshot of the index,
+  // so it removes a file only if the index still doesn't know it when it gets there.
   async function sweep(): Promise<void> {
+    const snapshot = [...entries];
     const known = new Map<string, string>();
-    for (const originalPath of entries.keys()) {
+    for (const [originalPath] of snapshot) {
       known.set(path.basename(thumbnailFile(originalPath)), originalPath);
     }
+    const isKnownNow = (name: string) => {
+      for (const originalPath of entries.keys()) {
+        if (path.basename(thumbnailFile(originalPath)) === name) return true;
+      }
+      return false;
+    };
     const sizes = new Map<string, number>();
     for (const name of await fs.promises.readdir(dir)) {
       if (name === INDEX_FILE) continue;
       const originalPath = known.get(name);
       if (originalPath === undefined) {
-        await removeFile(path.join(dir, name));
+        if (!writing.has(name) && !isKnownNow(name)) {
+          await removeFile(path.join(dir, name));
+        }
         continue;
       }
       try {
@@ -159,17 +186,21 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
         // Gone already; the entry is dropped below
       }
     }
-    // An entry whose thumbnail is missing is of no use
-    for (const originalPath of entries.keys()) {
-      if (!sizes.has(originalPath)) entries.delete(originalPath);
+    // An entry whose thumbnail is missing is of no use. One replaced since the snapshot
+    // is a newer thumbnail and stays.
+    for (const [originalPath, entry] of snapshot) {
+      if (!sizes.has(originalPath) && entries.get(originalPath) === entry) {
+        entries.delete(originalPath);
+      }
     }
-    const oldestFirst = [...entries].sort(
-      ([, a], [, b]) => a.lastUsed - b.lastUsed,
-    );
+    const oldestFirst = snapshot
+      .filter(([originalPath, entry]) => entries.get(originalPath) === entry)
+      .sort(([, a], [, b]) => a.lastUsed - b.lastUsed);
     let total = [...sizes.values()].reduce((sum, size) => sum + size, 0);
     for (const [originalPath, entry] of oldestFirst) {
       const expired = now() - entry.lastUsed > MAX_AGE_MS;
       if (!expired && total < MAX_CACHE_BYTES) break;
+      if (entries.get(originalPath) !== entry) continue;
       total -= sizes.get(originalPath) ?? 0;
       entries.delete(originalPath);
       await removeFile(thumbnailFile(originalPath));

@@ -1,3 +1,5 @@
+import { FILE_TYPES, getFileType } from "./file-manager.js";
+
 // Pixels at or below this brightness (0-255) count as black, which leaves room for
 // compression noise in a frame that is really black.
 const BLACK_LUMA_THRESHOLD = 18;
@@ -16,4 +18,17 @@ export function isBlackBitmap(bitmap: Buffer): boolean {
     if (luma <= BLACK_LUMA_THRESHOLD) black++;
   }
   return black / pixels >= BLACK_PIXEL_SHARE;
+}
+
+// Whether a made thumbnail is all black and so not worth keeping. Only a video's frame can
+// be black by accident; an image that is black is what it is. The pixels are read lazily
+// because decoding them costs.
+export function isBlackThumbnail(
+  originalPath: string,
+  readBitmap: () => Buffer,
+): boolean {
+  return (
+    getFileType(originalPath) === FILE_TYPES.VIDEO &&
+    isBlackBitmap(readBitmap())
+  );
 }

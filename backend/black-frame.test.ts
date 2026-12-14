@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
-import { isBlackBitmap } from "./black-frame.js";
+import { isBlackBitmap, isBlackThumbnail } from "./black-frame.js";
 
 const pixels = (count: number, b: number, g: number, r: number) =>
   Buffer.concat(
@@ -31,4 +34,35 @@ test("a pure green frame is not black", () => {
 
 test("an empty frame is not black", () => {
   assert.equal(isBlackBitmap(Buffer.alloc(0)), false);
+});
+
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), "black-frame-"));
+const original = (name: string) => {
+  const file = path.join(folder, name);
+  fs.writeFileSync(file, "x");
+  return file;
+};
+
+test("a black video thumbnail is black", () => {
+  assert.equal(
+    isBlackThumbnail(original("clip.mp4"), () => pixels(100, 0, 0, 0)),
+    true,
+  );
+});
+
+test("a bright video thumbnail is not black", () => {
+  assert.equal(
+    isBlackThumbnail(original("clip.mp4"), () => pixels(100, 200, 200, 200)),
+    false,
+  );
+});
+
+test("a black image is kept, and its pixels are never read", () => {
+  let read = false;
+  const black = isBlackThumbnail(original("logo.png"), () => {
+    read = true;
+    return pixels(100, 0, 0, 0);
+  });
+  assert.equal(black, false);
+  assert.equal(read, false);
 });

@@ -25,9 +25,8 @@ only for a new module. Terms follow `GLOSSARY.md`.
   names. `playlist.ts` combines the files sharing a key into playlist items
   (input, overlay, layers).
 - `backend/thumbnail-cache.ts` - the only module that reads and writes the
-  thumbnail cache (JPEGs and index in the app data folder); `ui/thumbnails.ts`
-  is the page side: show cached thumbnails, then refresh in the background.
-  `black-frame.ts` decides when a video's Windows frame is all black.
+  thumbnail cache (JPEGs and index in the app data folder). `black-frame.ts`
+  decides when a video's Windows frame is all black.
 - `backend/base-preset.ts` - finds `base.vmix` and its `Cam` and `Mic` inputs.
   `preset-generator.ts` writes the generated vMix preset.
 - `preload/preload.ts` - exposes `window.api` to the page; keep it in step with
@@ -37,6 +36,9 @@ only for a new module. Terms follow `GLOSSARY.md`.
   views); its DOM-free rules (applying the page's edits, when Save is enabled)
   are in `edited-config.ts`. `tree.ts` is the sidebar folder tree. `paths.ts` and
   `recent-folders.ts` hold the DOM-free path and Recent folders rules.
+  `thumbnails.ts` shows cached thumbnails, then refreshes them in the
+  background; `folder-tiles.ts` reads a photo folder's four tiles;
+  `video-frame.ts` picks a video frame that isn't black and sizes the capture.
   `settings.ts` reads and checks everything the page keeps in localStorage.
   `editor-message.ts`, `theme.ts` and `utils.ts` are small UI helpers.
 - `docs/` - user documentation, indexed in `docs/README.md`.

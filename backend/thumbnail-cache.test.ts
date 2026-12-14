@@ -258,6 +258,7 @@ function sweepSetup() {
   const cache = createThumbnailCache({
     dir: s.cacheDir,
     now: () => clock.now,
+    isBlackFrame: () => false,
     makeThumbnail: () => Promise.resolve(JPEG),
   });
   const cached = (file: string) =>
@@ -340,4 +341,42 @@ test("the sweep keeps the index file", async () => {
   s.cache.flush();
   await s.cache.sweep();
   assert.equal(fs.existsSync(path.join(s.cacheDir, "index.json")), true);
+});
+
+test("a replaced thumbnail gets a higher version even when the clock hasn't moved", async () => {
+  const s = setup();
+  const file = s.original("same-second.png", 10);
+  const cache = s.open();
+  await cache.refresh(file);
+  const first = cache.lookup(file)!.version;
+  s.touch(file, 20);
+  await cache.refresh(file);
+  assert.equal(cache.lookup(file)!.version, first + 1);
+});
+
+test("versions keep rising after a restart", async () => {
+  const s = setup();
+  const file = s.original("restart.png", 10);
+  const first = s.open();
+  await first.refresh(file);
+  const before = first.lookup(file)!.version;
+  first.flush();
+  s.touch(file, 20);
+  const second = s.open();
+  await second.refresh(file);
+  assert.ok(second.lookup(file)!.version > before);
+});
+
+test("the sweep keeps thumbnails made while it runs", async () => {
+  const s = sweepSetup();
+  const files = Array.from({ length: 20 }, (_, i) => s.original(`n${i}.png`));
+  await Promise.all([
+    s.cache.sweep(),
+    ...files.map((file) => s.cache.refresh(file)),
+  ]);
+  for (const file of files) {
+    const thumbnail = s.cache.lookup(file);
+    assert.notEqual(thumbnail, null);
+    assert.equal(fs.existsSync(thumbnail!.file), true);
+  }
 });

@@ -1,4 +1,4 @@
-import type { Thumbnail, ThumbnailRefresh } from "./types.js";
+import type { FolderPlayerApi, Thumbnail, ThumbnailRefresh } from "./types.js";
 
 // A place a thumbnail goes, for one original file
 export type ThumbnailSlot = {
@@ -11,11 +11,10 @@ export type ThumbnailSlot = {
   captureFrame?: () => Promise<string | null>;
 };
 
-type ThumbnailApi = {
-  getCachedThumbnails: (paths: string[]) => Promise<Record<string, Thumbnail>>;
-  refreshThumbnail: (path: string) => Promise<ThumbnailRefresh>;
-  storeThumbnail: (path: string, frame: string) => Promise<ThumbnailRefresh>;
-};
+type ThumbnailApi = Pick<
+  FolderPlayerApi,
+  "getCachedThumbnails" | "refreshThumbnail" | "storeThumbnail"
+>;
 
 // Refreshes go to the main process a few at a time, so a big folder doesn't queue
 // hundreds of stats on a network share at once.
