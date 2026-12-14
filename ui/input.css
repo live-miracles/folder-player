@@ -395,16 +395,19 @@
     padding: 40px 16px;
     text-align: center;
   }
-  .editor-message.is-loading {
-    opacity: 0.6;
-  }
   #config-page.is-loading header .btn {
     pointer-events: none;
     opacity: 0.6;
   }
-  #config-page.is-loading #editor-scroll > :not(#editor-message) {
-    opacity: 0.55;
-    pointer-events: none;
+  /* While a folder is read, grey rows stand in for the editor; the sidebar stays usable */
+  #editor-skeleton {
+    display: none;
+  }
+  #config-page.is-loading #editor-skeleton {
+    display: flex;
+  }
+  #config-page.is-loading #editor-scroll > :not(#editor-skeleton) {
+    display: none;
   }
 
   /* ---------- Buttons ---------- */

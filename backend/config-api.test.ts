@@ -500,7 +500,7 @@ test("getFolderView does not treat a folder with numbered media as a container",
   }
 });
 
-test("getFolderState warns about a config file in a folder inside a playlist", () => {
+test("getNestedPlaylistAlerts warns about a config file in a folder inside a playlist", async () => {
   const folderPath = fs.mkdtempSync(
     path.join(os.tmpdir(), "folder-player-nested-"),
   );
@@ -513,9 +513,7 @@ test("getFolderState warns about a config file in a folder inside a playlist", (
     writeConfigFile(path.join(folderPath, "Inner 2"));
     writeConfigFile(path.join(folderPath, "Inner 10"));
 
-    const nested = getFolderState(folderPath).alerts.filter((alert) =>
-      alert.msg.includes("Folders inside a playlist are not playlists"),
-    );
+    const nested = await getNestedPlaylistAlerts(folderPath);
 
     assert.equal(nested.length, 1);
     assert.equal(nested[0].type, "warning");
@@ -525,24 +523,14 @@ test("getFolderState warns about a config file in a folder inside a playlist", (
   }
 });
 
-test("getFolderState does not look for nested playlists in a folder with no config file", () => {
+test("getNestedPlaylistAlerts reports nothing for a folder that can't be read", async () => {
   const folderPath = fs.mkdtempSync(
-    path.join(os.tmpdir(), "folder-player-nested-none-"),
+    path.join(os.tmpdir(), "folder-player-nested-missing-"),
   );
 
   try {
-    fs.mkdirSync(path.join(folderPath, "Day 1"));
-    writeConfigFile(path.join(folderPath, "Day 1"));
-    fs.writeFileSync(path.join(folderPath, "01 Video.mp4"), "");
-
-    assert.equal(
-      getFolderState(folderPath).alerts.some((alert) =>
-        alert.msg.includes("Folders inside a playlist"),
-      ),
-      false,
-    );
     assert.deepEqual(
-      getNestedPlaylistAlerts(path.join(folderPath, "missing")),
+      await getNestedPlaylistAlerts(path.join(folderPath, "missing")),
       [],
     );
   } finally {

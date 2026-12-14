@@ -161,14 +161,14 @@ test("at most 300 open folders are kept for one content folder", () => {
   assert.equal(rememberExpanded({}, "a", paths).a.length, 300);
 });
 
-test("the editor opens in preview unless list was chosen", () => {
-  assert.equal(readConfigViewMode(fakeStore()), "preview");
+test("the editor opens in list unless preview was chosen", () => {
+  assert.equal(readConfigViewMode(fakeStore()), "list");
   assert.equal(
-    readConfigViewMode(fakeStore({ configViewMode: "list" })),
-    "list",
+    readConfigViewMode(fakeStore({ configViewMode: "preview" })),
+    "preview",
   );
   assert.equal(
     readConfigViewMode(fakeStore({ configViewMode: "grid" })),
-    "preview",
+    "list",
   );
 });

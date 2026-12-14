@@ -4,7 +4,6 @@ import path from "path";
 import { getFolderFiles, compareFiles } from "./file-manager.js";
 import {
   getItemOptions,
-  hasConfigFile,
   hasConfigFileAsync,
   readConfig,
 } from "./config-file.js";
@@ -38,7 +37,6 @@ export function getFolderState(folderPath: string) {
   const alerts: Alert[] = [
     ...getBasePresetAlerts(basePreset, config ?? new Map()),
     ...getExtraPresetAlerts(folderPath, configFile?.preset ?? null),
-    ...(hasConfigFile(folderPath) ? getNestedPlaylistAlerts(folderPath) : []),
     ...playlist.alerts,
     ...(configFile?.alerts ?? []),
   ].sort((a, b) => compareFiles(a.key, b.key));
@@ -133,20 +131,24 @@ function isFolderReadError(error: unknown) {
 }
 
 // Folders directly inside a playlist are never playlists, so one that has a config file of its own
-// is ignored: say so, because an operator may expect it to be built
-export function getNestedPlaylistAlerts(folderPath: string): Alert[] {
+// is ignored: say so, because an operator may expect it to be built. Read apart from the folder's
+// state because it looks inside every subfolder, which is slow on a network share.
+export async function getNestedPlaylistAlerts(
+  folderPath: string,
+): Promise<Alert[]> {
   let entries: fs.Dirent[];
   try {
-    entries = fs.readdirSync(folderPath, { withFileTypes: true });
+    entries = await fs.promises.readdir(folderPath, { withFileTypes: true });
   } catch {
     return [];
   }
 
-  const nested = entries
-    .filter(
-      (entry) =>
-        entry.isDirectory() && hasConfigFile(path.join(folderPath, entry.name)),
-    )
+  const folders = entries.filter((entry) => entry.isDirectory());
+  const hasConfig = await mapWithConcurrency(folders, (entry) =>
+    hasConfigFileAsync(path.join(folderPath, entry.name)),
+  );
+  const nested = folders
+    .filter((_, index) => hasConfig[index])
     .map((entry) => entry.name)
     .sort(naturalCompare);
   if (nested.length === 0) return [];
@@ -185,6 +187,24 @@ function naturalCompare(a: string, b: string) {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 }
 
+// Runs the check on every item a few at a time, so a big folder doesn't queue hundreds of
+// reads on a network share at once. Results are in the order of the items.
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  check: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await check(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: LISTING_CONCURRENCY }, worker));
+  return results;
+}
+
 // The folders directly inside folderPath for the sidebar tree, in natural order, each marked when
 // it has a config file. Reads one level only and never blocks the main process: the folder may be
 // on a network share.
@@ -213,20 +233,12 @@ export async function listSubfolders(
       path: path.join(folderPath, entry.name),
     }));
 
-  const result: SubfolderEntry[] = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < folders.length) {
-      const folder = folders[next++];
-      result.push({
-        ...folder,
-        isPlaylist: await hasConfigFileAsync(folder.path),
-      });
-    }
-  };
-  await Promise.all(Array.from({ length: LISTING_CONCURRENCY }, worker));
-
-  return result.sort((a, b) => naturalCompare(a.name, b.name));
+  const isPlaylist = await mapWithConcurrency(folders, (folder) =>
+    hasConfigFileAsync(folder.path),
+  );
+  return folders
+    .map((folder, index) => ({ ...folder, isPlaylist: isPlaylist[index] }))
+    .sort((a, b) => naturalCompare(a.name, b.name));
 }
 
 // Whether the folder can be read: false for a missing folder or an unreachable share

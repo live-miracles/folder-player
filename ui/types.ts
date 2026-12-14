@@ -80,6 +80,7 @@ export interface FolderPlayerApi {
   refreshThumbnail(path: string): Promise<ThumbnailRefresh>;
   storeThumbnail(path: string, frame: string): Promise<ThumbnailRefresh>;
   getFolderState(folderPath: string): Promise<FolderView>;
+  getNestedPlaylistAlerts(folderPath: string): Promise<Alert[]>;
   listSubfolders(folderPath: string): Promise<SubfolderEntry[]>;
   folderExists(folderPath: string): Promise<boolean>;
   saveFolderConfig(data: {

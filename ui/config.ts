@@ -230,9 +230,12 @@ function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
   configPreviewView.innerHTML = sections.join("");
   const drawId = editorDrawId;
   fillTileThumbnails(drawId);
-  configPreviewView
-    .querySelectorAll<HTMLElement>(".thumb-folder")
-    .forEach((pane) => void fillFolderTiles(pane, drawId));
+  const folderPanes = Array.from(
+    configPreviewView.querySelectorAll<HTMLElement>(".thumb-folder"),
+  );
+  whenOnScreen(folderPanes, drawId, (visible) => {
+    for (const pane of visible) void fillFolderTiles(pane, drawId);
+  });
 }
 
 function getOptionsHtml(key: string, types: string[], item: ItemOptions) {
@@ -270,6 +273,12 @@ function getOptionsHtml(key: string, types: string[], item: ItemOptions) {
 // An emptied number field is kept as NaN until saved, so it renders empty again
 function numberText(value: number) {
   return Number.isNaN(value) ? "" : String(value);
+}
+
+// Adds alerts found after the folder was shown, ahead of the ones it came with
+export function addFolderAlerts(extra: Alert[]) {
+  if (!currentConfigState) return;
+  renderFolderAlerts([...extra, ...currentConfigState.alerts]);
 }
 
 function renderFolderAlerts(alerts: Alert[]) {
@@ -422,22 +431,57 @@ function getThumbnailUrl(thumbnail: Thumbnail) {
 // one lookup. A video whose Windows frame is black is opened here to pick a frame, which
 // is then cached.
 function fillTileThumbnails(drawId: number) {
-  const slots = Array.from(
+  const panes = Array.from(
     configPreviewView.querySelectorAll<HTMLElement>("[data-thumb-path]"),
-  ).map(
-    (pane): ThumbnailSlot => ({
-      path: pane.dataset.thumbPath!,
-      show: (thumbnail) =>
-        showImage(pane.querySelector("img")!, thumbnail, () =>
-          showIconInstead(pane),
-        ),
-      fail: () => showIconInstead(pane),
-      ...(pane.dataset.fileType === FILE_TYPES.VIDEO && {
-        captureFrame: () => captureVideoFrame(pane.dataset.thumbPath!),
-      }),
-    }),
   );
-  void fillThumbnails(slots, window.api, () => drawId === editorDrawId);
+  const slotOf = new Map(
+    panes.map((pane): [HTMLElement, ThumbnailSlot] => [
+      pane,
+      {
+        path: pane.dataset.thumbPath!,
+        show: (thumbnail) =>
+          showImage(pane.querySelector("img")!, thumbnail, () =>
+            showIconInstead(pane),
+          ),
+        fail: () => showIconInstead(pane),
+        ...(pane.dataset.fileType === FILE_TYPES.VIDEO && {
+          captureFrame: () => captureVideoFrame(pane.dataset.thumbPath!),
+        }),
+      },
+    ]),
+  );
+  whenOnScreen(panes, drawId, (visible) => {
+    void fillThumbnails(
+      visible.map((pane) => slotOf.get(pane)!),
+      window.api,
+      () => drawId === editorDrawId,
+    );
+  });
+}
+
+// Calls fill with the panes as they scroll into view (a little before), each pane once, so a
+// folder with hundreds of items only reads the thumbnails that are looked at. Stops with the
+// drawing.
+function whenOnScreen(
+  panes: HTMLElement[],
+  drawId: number,
+  fill: (visible: HTMLElement[]) => void,
+) {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (drawId !== editorDrawId) {
+        observer.disconnect();
+        return;
+      }
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .map((entry) => entry.target as HTMLElement);
+      for (const pane of visible) observer.unobserve(pane);
+      if (visible.length > 0) fill(visible);
+    },
+    { root: document.getElementById("editor-scroll"), rootMargin: "200px" },
+  );
+  for (const pane of panes) observer.observe(pane);
 }
 
 function showImage(

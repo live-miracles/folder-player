@@ -37,6 +37,8 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.invoke("store-thumbnail", path, frame),
   getFolderState: (folderPath: string) =>
     ipcRenderer.invoke("get-folder-state", folderPath),
+  getNestedPlaylistAlerts: (folderPath: string) =>
+    ipcRenderer.invoke("get-nested-playlist-alerts", folderPath),
   listSubfolders: (folderPath: string) =>
     ipcRenderer.invoke("list-subfolders", folderPath),
   folderExists: (folderPath: string) =>

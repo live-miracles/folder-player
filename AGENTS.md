@@ -18,7 +18,10 @@ only for a new module. Terms follow `GLOSSARY.md`.
   folder a `.vfp` file was opened from. `window-state.ts` remembers the window's
   display and position.
 - `backend/config-api.ts` - the IPC side of the editor: a folder's state and
-  view, subfolder listing for the tree, nested playlist alerts.
+  view, subfolder listing for the tree, nested playlist alerts (read apart, after the
+  folder is shown). `read-folder-view.ts` reads a folder's state in a worker
+  thread (`folder-view-worker.ts`) so a slow network share can't freeze the
+  window.
 - `backend/config-file.ts` - the only module that reads and writes the config
   file (`folder-player.vfp`, and the legacy `folder-player.txt`).
 - `backend/file-manager.ts` - lists a folder's media and reads keys from file

@@ -1,5 +1,6 @@
 import "./theme.js";
 import {
+  addFolderAlerts,
   clearConfigPage,
   getEditedConfig,
   hasUnsavedChanges,
@@ -13,7 +14,7 @@ import {
   getAlertItemHtml,
   getReportSummaryHtml,
 } from "./utils.js";
-import type { FolderView } from "./types.js";
+import type { Alert, FolderView } from "./types.js";
 import {
   addRecentFolder as addRecent,
   groupRecentFolders,
@@ -456,6 +457,9 @@ let contentFolder = "";
 let currentFolder = "";
 let currentView: FolderView | null = null;
 let loadToken = 0;
+// The folder shown as the content folder before it was read, until its base preset says whether
+// the content folder is a folder above it
+let provisionalRoot = "";
 
 const tree = new FolderTree(document.getElementById("folder-tree")!, {
   onSelect: (folder) => void openFolder(folder),
@@ -546,6 +550,8 @@ async function openFolder(path: string, force = false): Promise<OpenResult> {
 
   const token = ++loadToken;
   setLoading(true);
+  const previousRoot = contentFolder;
+  showSelectionAtOnce(folder, token);
   let state: FolderView;
   try {
     state = await window.api.getFolderState(folder);
@@ -554,6 +560,7 @@ async function openFolder(path: string, force = false): Promise<OpenResult> {
     setLoading(false);
     unreachable.add(folderKey(folder));
     renderRecentFolders();
+    restoreAfterFailedOpen(previousRoot);
 
     const message = errorText(err);
     showErrorAlert(`Could not open this folder.\n\n${message}`);
@@ -578,18 +585,60 @@ async function openFolder(path: string, force = false): Promise<OpenResult> {
   return "opened";
 }
 
+// The sidebar follows the click before anything is read: the folder is selected, and when it is
+// outside the content folder it becomes the content folder for now. The base preset decides
+// later whether the content folder is the folder above.
+function showSelectionAtOnce(folder: string, token: number) {
+  if (contentFolder && isInside(folder, contentFolder)) {
+    tree.select(folder);
+    void tree.reveal(folder).then(() => {
+      if (token === loadToken) tree.select(folder);
+    });
+    return;
+  }
+  provisionalRoot = folder;
+  setContentFolder(folder);
+  tree.select(folder);
+}
+
+// A folder that could not be read leaves the sidebar as it was
+function restoreAfterFailedOpen(previousRoot: string) {
+  if (provisionalRoot) {
+    provisionalRoot = "";
+    setContentFolder(previousRoot);
+    void showInTree(currentFolder, previousRoot);
+    return;
+  }
+  tree.select(currentFolder);
+}
+
 function showFolder(folder: string, state: FolderView) {
-  const rootChanged = !contentFolder || !isInside(folder, contentFolder);
+  // A playlist opens with the folder holding its base preset, so the days of an event are
+  // beside the day that was opened
+  const root = chooseContentFolder(folder, state);
+  const isOutside = !contentFolder || !isInside(folder, contentFolder);
+  const isShownProvisionally = provisionalRoot !== "";
+  const rootChanged =
+    isOutside ||
+    (isShownProvisionally &&
+      folderKey(folder) === folderKey(contentFolder) &&
+      folderKey(root) !== folderKey(contentFolder));
+  provisionalRoot = "";
+
   if (rootChanged) {
-    // A playlist opens with the folder holding its base preset, so the days of an event are
-    // beside the day that was opened
-    const root = chooseContentFolder(folder, state);
     setContentFolder(
       root,
       state.hasConfig && folderKey(root) === folderKey(folder),
     );
+  }
+  if (isOutside || isShownProvisionally) {
     saveRecentFolders(
-      addRecent(recentFolders, root, state.baseFile, RECENT_FOLDERS_LIMIT),
+      addRecent(
+        recentFolders,
+        contentFolder,
+        state.baseFile,
+        RECENT_FOLDERS_LIMIT,
+      ),
     );
   }
   saveRecentFolders(setRecentLast(recentFolders, contentFolder, folder));
@@ -598,12 +647,29 @@ function showFolder(folder: string, state: FolderView) {
   currentView = state;
   renderConfigPage(state, relativeTitle(contentFolder, folder));
   updateActionButtons();
+  void showNestedPlaylistAlerts(folder, state);
 
   tree.markPlaylist(folder, state.hasConfig);
   tree.select(folder);
   updateDirtyDot();
   if (rootChanged) void showInTree(folder, contentFolder);
   else void tree.reveal(folder).then(() => tree.select(folder));
+}
+
+// The folders inside a playlist that have a config file of their own are found after the
+// playlist is shown: looking inside every folder is slow on a network share
+async function showNestedPlaylistAlerts(folder: string, state: FolderView) {
+  if (!state.hasConfig) return;
+  let alerts: Alert[];
+  try {
+    alerts = await window.api.getNestedPlaylistAlerts(folder);
+  } catch {
+    return;
+  }
+  if (alerts.length === 0 || folderKey(folder) !== folderKey(currentFolder))
+    return;
+  if (currentView !== state) return;
+  addFolderAlerts(alerts);
 }
 
 // Reloads the open folder from disk, after an edit or a refresh

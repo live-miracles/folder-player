@@ -1,7 +1,11 @@
 import fs from "fs";
 import path from "path";
 
-import { getFolderState, isHiddenFolder } from "./config-api.js";
+import {
+  getFolderState,
+  getNestedPlaylistAlerts,
+  isHiddenFolder,
+} from "./config-api.js";
 import { FILE_TYPES } from "./file-manager.js";
 import {
   hasConfigFileAsync,
@@ -75,7 +79,10 @@ export async function createPresetFileRecursively(
 
   async function buildPlaylistPreset(playlistPath: string) {
     const state = getFolderState(playlistPath);
-    let alerts = state.alerts;
+    let alerts = [
+      ...(state.config ? await getNestedPlaylistAlerts(playlistPath) : []),
+      ...state.alerts,
+    ];
     if (state.basePreset.status === "found") {
       const presetAlerts = await createPresetFile(
         playlistPath,

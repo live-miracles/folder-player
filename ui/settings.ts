@@ -173,7 +173,7 @@ export function rememberExpanded(
 export type ConfigViewMode = "list" | "preview";
 
 export function readConfigViewMode(store: Store): ConfigViewMode {
-  return readText(store, STORAGE_KEYS.CONFIG_VIEW_MODE) === "list"
-    ? "list"
-    : "preview";
+  return readText(store, STORAGE_KEYS.CONFIG_VIEW_MODE) === "preview"
+    ? "preview"
+    : "list";
 }

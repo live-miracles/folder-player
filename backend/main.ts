@@ -15,7 +15,12 @@ import { fileURLToPath } from "url";
 import { createPresetFileRecursively } from "./preset-generator.js";
 import { isBlackThumbnail } from "./black-frame.js";
 import { getFolderPreviewImages } from "./file-manager.js";
-import { folderExists, getFolderView, listSubfolders } from "./config-api.js";
+import {
+  folderExists,
+  getNestedPlaylistAlerts,
+  listSubfolders,
+} from "./config-api.js";
+import { readFolderView } from "./read-folder-view.js";
 import {
   createThumbnailCache,
   type ThumbnailCache,
@@ -297,8 +302,11 @@ ipcMain.handle("store-thumbnail", (_, originalPath: string, frame: string) =>
     Buffer.from(frame.slice(frame.indexOf(",") + 1), "base64"),
   ),
 );
-ipcMain.handle("get-folder-state", async (_, folderPath) =>
-  getFolderView(folderPath),
+ipcMain.handle("get-folder-state", (_, folderPath: string) =>
+  readFolderView(folderPath),
+);
+ipcMain.handle("get-nested-playlist-alerts", (_, folderPath: string) =>
+  getNestedPlaylistAlerts(folderPath),
 );
 ipcMain.handle("list-subfolders", (_, folderPath: string) =>
   listSubfolders(folderPath),
