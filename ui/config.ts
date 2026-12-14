@@ -228,7 +228,7 @@ function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
 
   configPreviewView.innerHTML = sections.join("");
   const drawId = editorDrawId;
-  fillImageThumbnails(drawId);
+  fillTileThumbnails(drawId);
   configPreviewView
     .querySelectorAll<HTMLElement>(".thumb-folder")
     .forEach((pane) => void fillFolderTiles(pane, drawId));
@@ -355,9 +355,10 @@ function getPreviewPaneHtml(
   const fallback = `data-file-type="${escapeHtml(file.type)}" data-file-name="${name}"`;
   const placeholder = '<div class="thumb-placeholder"></div>';
 
-  if (file.type === FILE_TYPES.IMAGE) {
-    // The img gets its thumbnail from the cache, never the original
-    return `<div ${fallback} data-image-path="${escapeHtml(file.path)}" class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
+  if (file.type === FILE_TYPES.IMAGE || file.type === FILE_TYPES.POWERPOINT) {
+    // The img gets its thumbnail from the cache, never the original. For a PowerPoint
+    // that is its first slide, where this PC can render one; otherwise the icon shows.
+    return `<div ${fallback} data-thumb-path="${escapeHtml(file.path)}" class="config-preview-media-pane thumb relative aspect-video flex items-center justify-center overflow-hidden ${previewBackgroundClass}">
             <img alt="${name}" class="thumb-fade max-h-full max-w-full object-contain" />
             ${placeholder}
         </div>`;
@@ -405,13 +406,13 @@ function getThumbnailUrl(thumbnail: Thumbnail) {
   return `${getFileUrl(thumbnail.file)}?v=${thumbnail.version}`;
 }
 
-// Fills the images of the drawn items from the thumbnail cache, in one lookup
-function fillImageThumbnails(drawId: number) {
+// Fills the images and PowerPoints of the drawn items from the thumbnail cache, in one lookup
+function fillTileThumbnails(drawId: number) {
   const slots = Array.from(
-    configPreviewView.querySelectorAll<HTMLElement>("[data-image-path]"),
+    configPreviewView.querySelectorAll<HTMLElement>("[data-thumb-path]"),
   ).map(
     (pane): ThumbnailSlot => ({
-      path: pane.dataset.imagePath!,
+      path: pane.dataset.thumbPath!,
       show: (thumbnail) =>
         showImage(pane.querySelector("img")!, thumbnail, () =>
           showIconInstead(pane),
