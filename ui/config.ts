@@ -408,7 +408,7 @@ function showIconInstead(pane: HTMLElement) {
     pane.dataset.fileType ?? "",
     pane.dataset.fileName ?? "",
   );
-  renderDynamicIcons();
+  renderIconsSoon();
 }
 
 // A single photo folder tile whose picture can't be shown gets the image icon, not an
@@ -416,7 +416,7 @@ function showIconInstead(pane: HTMLElement) {
 function showTileIcon(cell: Element) {
   cell.innerHTML =
     '<div class="flex h-full w-full items-center justify-center bg-surface-2 text-ink-faint"><i data-lucide="image" class="h-6 w-6 stroke-[1.5]"></i></div>';
-  renderDynamicIcons();
+  renderIconsSoon();
 }
 
 // Fades a thumbnail in over its placeholder
@@ -793,6 +793,18 @@ function updateConfigViewButtons() {
     "is-active",
     configViewMode === "preview",
   );
+}
+
+// Icons are drawn by a scan of the whole page, so tiles that fail one after another ask for
+// one scan per frame instead of one each
+let iconsScheduled = false;
+function renderIconsSoon() {
+  if (iconsScheduled) return;
+  iconsScheduled = true;
+  requestAnimationFrame(() => {
+    iconsScheduled = false;
+    renderDynamicIcons();
+  });
 }
 
 function renderDynamicIcons() {
