@@ -115,8 +115,11 @@ export function getFolderFiles(folderPath: string) {
   return fileMap;
 }
 
-export function getFolderPreviewImages(folderPath: string) {
-  const fileNames = fs.readdirSync(folderPath, "utf8").sort(compareFiles);
+// Async, so listing a photo folder on a slow network share never stalls the main process
+export async function getFolderPreviewImages(folderPath: string) {
+  const fileNames = (await fs.promises.readdir(folderPath, "utf8")).sort(
+    compareFiles,
+  );
   const imagePaths = fileNames
     .map((name) => path.join(folderPath, name))
     .filter((filePath) => getFileType(filePath) === FILE_TYPES.IMAGE);

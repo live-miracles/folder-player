@@ -20,6 +20,28 @@ type ThumbnailApi = Pick<
 // hundreds of stats on a network share at once.
 const REFRESHES_AT_ONCE = 4;
 
+// Every fill in the page shares these, so scrolling past many folders can't pile up
+// hundreds of thumbnail jobs and freeze the window. Capturing a frame opens the whole
+// video, so only one at a time.
+export const refreshGate = createGate(REFRESHES_AT_ONCE);
+const captureGate = createGate(1);
+
+// Runs jobs at most `limit` at a time, in the order asked
+export function createGate(limit: number) {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async function run<T>(job: () => Promise<T>): Promise<T> {
+    if (running >= limit) await new Promise<void>((go) => waiting.push(go));
+    running++;
+    try {
+      return await job();
+    } finally {
+      running--;
+      waiting.shift()?.();
+    }
+  };
+}
+
 // Shows cached thumbnails at once, then checks each original in the background and swaps
 // in a new thumbnail where the file changed or none was cached. Stops drawing as soon as
 // the slots are no longer on screen.
@@ -43,7 +65,11 @@ export async function fillThumbnails(
 
   const queue = [...slots];
   const showCapturedFrame = async (slot: ThumbnailSlot) => {
-    const frame = await slot.captureFrame?.().catch(() => null);
+    const frame = isStillShown()
+      ? await captureGate(async () =>
+          isStillShown() ? ((await slot.captureFrame?.()) ?? null) : null,
+        ).catch(() => null)
+      : null;
     const stored = frame
       ? await api
           .storeThumbnail(slot.path, frame)
@@ -55,9 +81,13 @@ export async function fillThumbnails(
   };
   const worker = async () => {
     for (let slot = queue.shift(); slot; slot = queue.shift()) {
-      const result = await api
-        .refreshThumbnail(slot.path)
-        .catch((): ThumbnailRefresh => ({ status: "failed" }));
+      const result = await refreshGate(async () =>
+        isStillShown()
+          ? api
+              .refreshThumbnail(slot.path)
+              .catch((): ThumbnailRefresh => ({ status: "failed" }))
+          : { status: "unchanged" as const },
+      );
       if (!isStillShown()) return;
       if (result.status === "new") slot.show(result.thumbnail);
       else if (result.status === "black") await showCapturedFrame(slot);

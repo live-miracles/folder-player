@@ -205,7 +205,7 @@ function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
 
       // Like a vMix input tile: a title bar (number and name) coloured by the first file's
       // type, the thumbnail, then the option buttons underneath.
-      return `<section data-camera-on-top="${cameraOnTop}" class="panel flex flex-col overflow-hidden text-left">
+      return `<section data-camera-on-top="${cameraOnTop}" class="panel flex flex-col overflow-hidden text-left [contain-intrinsic-size:auto_300px] [content-visibility:auto]">
                 <div class="tile-bar ${TYPE_META[files[0]?.type]?.tag ?? ""}">
                     <span class="tile-num" title="Input ${escapeHtml(key)}">${escapeHtml(key)}</span>
                     <div class="min-w-0 flex-1 space-y-1">
