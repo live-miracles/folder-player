@@ -841,6 +841,23 @@
     width: 15px;
     height: 15px;
   }
+  .tile-play {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    color: rgb(255 255 255 / 0.85);
+  }
+  .tile-play:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.18);
+  }
+  .tile-play svg {
+    width: 13px;
+    height: 13px;
+  }
 
   /* Tag with a type icon in place of the dot */
   .tag-labeled-icon::before {

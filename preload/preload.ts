@@ -41,6 +41,10 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.invoke("get-nested-playlist-alerts", folderPath),
   listSubfolders: (folderPath: string) =>
     ipcRenderer.invoke("list-subfolders", folderPath),
+  playMediaFile: (filePath: string) =>
+    ipcRenderer.invoke("play-media-file", filePath),
+  showFolder: (folderPath: string) =>
+    ipcRenderer.invoke("show-folder", folderPath),
   folderExists: (folderPath: string) =>
     ipcRenderer.invoke("folder-exists", folderPath),
   saveFolderConfig: (data: {

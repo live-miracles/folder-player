@@ -82,6 +82,8 @@ export interface FolderPlayerApi {
   getFolderState(folderPath: string): Promise<FolderView>;
   getNestedPlaylistAlerts(folderPath: string): Promise<Alert[]>;
   listSubfolders(folderPath: string): Promise<SubfolderEntry[]>;
+  playMediaFile(filePath: string): Promise<boolean>;
+  showFolder(folderPath: string): Promise<boolean>;
   folderExists(folderPath: string): Promise<boolean>;
   saveFolderConfig(data: {
     folderPath: string;

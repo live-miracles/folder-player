@@ -183,7 +183,7 @@ function renderListConfig(configMap: Map<string, ItemOptions>) {
       }
       // Indent an overlay under its main file; a camera image's overlay has no file above it
       const isIndented = file.id === overlay?.id && files.length > 1;
-      html += `<td class="break-words text-ink">${isIndented ? tab : ""}${escapeHtml(getFileName(file.path))}</td>`;
+      html += `<td class="break-words text-ink">${isIndented ? tab : ""}${escapeHtml(getFileName(file.path))}${getPlayButtonHtml(file, "btn btn-sm btn-ghost btn-icon ml-1 align-middle")}</td>`;
       html += `<td>${getFileTypeHtml(file.type, key)}</td>`;
       if (fileIndex === 0)
         html += `<td rowspan="${files.length}"><div class="flex flex-wrap items-center gap-1.5">${optionsHtml}</div></td>`;
@@ -333,12 +333,27 @@ function getFileUrl(path: string) {
   return `file:///${encodedPath}`;
 }
 
+// Plays a video or audio file in the PC's default player, opens a PowerPoint in its
+// default app, or shows a photo folder in File Explorer; images have nothing to open
+function getPlayButtonHtml(file: ConfigFile, className: string) {
+  const name = escapeHtml(getFileName(file.path));
+  const path = escapeHtml(file.path);
+  if (file.type === FILE_TYPES.VIDEO || file.type === FILE_TYPES.AUDIO)
+    return `<button type="button" class="${className}" data-play-path="${path}" title="Play in the default player" aria-label="Play ${name}"><i data-lucide="play"></i></button>`;
+  if (file.type === FILE_TYPES.POWERPOINT)
+    return `<button type="button" class="${className}" data-play-path="${path}" title="Open in PowerPoint" aria-label="Open ${name}"><i data-lucide="presentation"></i></button>`;
+  if (file.type === FILE_TYPES.FOLDER)
+    return `<button type="button" class="${className}" data-open-folder-path="${path}" title="Show in File Explorer" aria-label="Show ${name} in File Explorer"><i data-lucide="folder-open"></i></button>`;
+  return "";
+}
+
 function getPreviewFileHeaderHtml(file: ConfigFile, key: string) {
   const name = getFileName(file.path);
 
   return `<div class="flex min-w-0 items-center gap-2 text-[13px] font-medium">
         ${getFileTypeIconHtml(file.type, key)}
-        <span class="truncate" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+        <span class="min-w-0 flex-1 truncate" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+        ${getPlayButtonHtml(file, "tile-play")}
     </div>`;
 }
 
@@ -764,6 +779,17 @@ function updatePreviewCameraBackground(cam: HTMLInputElement) {
       );
       pane.classList.toggle("bg-black", !cam.checked);
     });
+}
+
+// One listener for the play buttons of both views
+for (const view of [configTable, configPreviewView]) {
+  view.addEventListener("click", (event) => {
+    const target = event.target as Element;
+    const play = target.closest<HTMLElement>("[data-play-path]");
+    if (play) void window.api.playMediaFile(play.dataset.playPath!);
+    const folder = target.closest<HTMLElement>("[data-open-folder-path]");
+    if (folder) void window.api.showFolder(folder.dataset.openFolderPath!);
+  });
 }
 
 configListViewBtn.addEventListener("click", () => setConfigViewMode("list"));

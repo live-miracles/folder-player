@@ -14,7 +14,11 @@ import { fileURLToPath } from "url";
 
 import { createPresetFileRecursively } from "./preset-generator.js";
 import { isBlackThumbnail } from "./black-frame.js";
-import { getFolderPreviewImages } from "./file-manager.js";
+import {
+  FILE_TYPES,
+  getFileType,
+  getFolderPreviewImages,
+} from "./file-manager.js";
 import {
   folderExists,
   getNestedPlaylistAlerts,
@@ -304,6 +308,27 @@ ipcMain.handle(
   },
 );
 
+// Opens a video, audio or PowerPoint file in the PC's default app. Only those types are
+// opened, so the page can't launch an arbitrary file.
+ipcMain.handle("play-media-file", async (_, filePath: string) => {
+  let type: string | null = null;
+  try {
+    type = getFileType(filePath);
+  } catch {
+    return false;
+  }
+  const openable = [FILE_TYPES.VIDEO, FILE_TYPES.AUDIO, FILE_TYPES.POWERPOINT];
+  if (!type || !openable.includes(type)) return false;
+  return (await shell.openPath(filePath)) === "";
+});
+ipcMain.handle("show-folder", async (_, folderPath: string) => {
+  try {
+    if (!fs.statSync(folderPath).isDirectory()) return false;
+  } catch {
+    return false;
+  }
+  return (await shell.openPath(folderPath)) === "";
+});
 ipcMain.handle("get-folder-preview-images", async (_, folderPath) =>
   getFolderPreviewImages(folderPath),
 );

@@ -135,6 +135,9 @@ const saveConfigBtn = document.getElementById(
 const refreshConfigBtn = document.getElementById(
   "refresh-config-btn",
 ) as HTMLButtonElement;
+const openFolderBtn = document.getElementById(
+  "open-folder-btn",
+) as HTMLButtonElement;
 const generatePresetBtn = document.getElementById(
   "generate-preset-btn",
 ) as HTMLButtonElement;
@@ -524,6 +527,7 @@ function setLoading(loading: boolean) {
 function updateActionButtons() {
   generatePresetBtn.disabled = !currentFolder;
   refreshConfigBtn.disabled = !currentFolder;
+  openFolderBtn.disabled = !currentFolder;
 }
 
 function updateDirtyDot() {
@@ -885,6 +889,10 @@ async function refreshConfig() {
 }
 
 refreshConfigBtn.addEventListener("click", () => void refreshConfig());
+openFolderBtn.addEventListener(
+  "click",
+  () => void window.api.showFolder(currentFolder),
+);
 
 // Saves the edited config and reloads the page from the file. False when the save failed.
 async function saveConfig(folderPath: string) {
