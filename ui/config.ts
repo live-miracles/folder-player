@@ -776,6 +776,8 @@ function setConfigViewMode(mode: ConfigViewMode) {
   if (currentConfigState) currentConfigState.config = getEditedConfig();
   configViewMode = mode;
   writeText(localStorage, STORAGE_KEYS.CONFIG_VIEW_MODE, mode);
+  // Also with no folder open, so the next loading skeleton has the chosen shape
+  showViewModeOnPage();
   renderConfigContent();
 }
 
