@@ -205,6 +205,14 @@ void app.whenReady().then(() => {
   if (!hasInstanceLock) return;
 
   createWindow();
+  // Once the page has loaded, so the sweep never delays the window or the first folder
+  mainWindow.webContents.once("did-finish-load", () => {
+    void getThumbnailCache()
+      .sweep()
+      .catch((error: unknown) =>
+        console.warn("Could not sweep the thumbnail cache:", error),
+      );
+  });
 
   autoUpdater.autoDownload = false;
   void autoUpdater.checkForUpdates();
