@@ -851,40 +851,31 @@ async function generatePreset(folderPath: string) {
 }
 
 // ===== Editor buttons =====
-const discardChangesDialog = document.getElementById(
-  "discard-changes-dialog",
-) as HTMLDialogElement;
+// Shows the modal dialog and resolves true when its form closes with `acceptValue`; Escape and
+// every other button resolve false.
+function askDialog(dialogId: string, acceptValue: string): Promise<boolean> {
+  const dialog = document.getElementById(dialogId) as HTMLDialogElement;
+
+  return new Promise((resolve) => {
+    dialog.returnValue = "";
+    dialog.addEventListener(
+      "close",
+      () => resolve(dialog.returnValue === acceptValue),
+      { once: true },
+    );
+    dialog.showModal();
+  });
+}
 
 // True when nothing is unsaved or the user chooses to discard it; Escape keeps editing
 function confirmDiscardChanges(): Promise<boolean> {
   if (!hasUnsavedChanges()) return Promise.resolve(true);
-
-  return new Promise((resolve) => {
-    discardChangesDialog.returnValue = "";
-    discardChangesDialog.addEventListener(
-      "close",
-      () => resolve(discardChangesDialog.returnValue === "discard"),
-      { once: true },
-    );
-    discardChangesDialog.showModal();
-  });
+  return askDialog("discard-changes-dialog", "discard");
 }
-
-const saveBeforePresetDialog = document.getElementById(
-  "save-before-preset-dialog",
-) as HTMLDialogElement;
 
 // True when the user agrees to save the unsaved changes before the preset is created; Escape cancels
 function confirmSaveBeforePreset(): Promise<boolean> {
-  return new Promise((resolve) => {
-    saveBeforePresetDialog.returnValue = "";
-    saveBeforePresetDialog.addEventListener(
-      "close",
-      () => resolve(saveBeforePresetDialog.returnValue === "save"),
-      { once: true },
-    );
-    saveBeforePresetDialog.showModal();
-  });
+  return askDialog("save-before-preset-dialog", "save");
 }
 
 async function refreshConfig() {

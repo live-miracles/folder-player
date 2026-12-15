@@ -10,6 +10,7 @@ How code and docs in this repo should be written. `AGENTS.md` holds the project 
 - **Return results rather than mutate.** Prefer a function that returns the new value or a summary over one that edits its arguments in place.
 - **Small interfaces, a lot behind them.** Export few functions with simple parameters. Before adding a wrapper, ask what complexity would come back if it were deleted; if none, call the real thing directly.
 - **No speculative generality.** Don't add options, parameters or abstraction layers for a need nobody has yet. One implementation needs no interface in front of it.
+- **A second copy of a UI pattern is the cue to extract it.** When a change repeats the shape of existing code (a confirm dialog, a list row, an IPC call wrapper), share one helper instead of pasting it with different names.
 - **Name what a thing is or does,** using the terms in `GLOSSARY.md`. If no honest name comes, the design is still unclear.
 - **Content folders may be on a network share.** Don't read a folder until the user opens it, and never block the UI on a folder read.
 
