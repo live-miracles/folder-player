@@ -3,7 +3,7 @@
 //
 // Usage (run with the Electron binary, not node):
 //   <electron> record.mjs --scenario <scenario.mjs> --out <dir> (--app <main.js> | --url <url>)
-//                         [--size 1200x760] [--interval 20] [--timeout 300]
+//                         [--size 1280x720] [--interval 20] [--timeout 300]
 //
 // Scenario module:
 //   export function setup({ app, dialog, electron, args }) {}  // optional, runs BEFORE the app loads
@@ -37,7 +37,7 @@ if (!args.app && !args.url) {
 const OUT = path.resolve(args.out);
 const FRAMES = path.join(OUT, "frames");
 const SHOTS = path.join(OUT, "shots");
-const [W, H] = (args.size ?? "1200x760").split("x").map(Number);
+const [W, H] = (args.size ?? "1280x720").split("x").map(Number);
 const INTERVAL = Number(args.interval ?? 20);
 const TIMEOUT = Number(args.timeout ?? 300) * 1000;
 
@@ -69,7 +69,20 @@ let scenario;
 try {
   scenario = await import(pathToFileURL(path.resolve(args.scenario)).href);
   await scenario.setup?.({ app, dialog, electron, args });
-  if (args.app) await import(pathToFileURL(path.resolve(args.app)).href);
+  if (args.app) {
+    // Run from record.mjs, app.getAppPath() is this script's folder, so an app that
+    // starts helper processes from it (the thumbnail helper) would start the recorder
+    // again. Point it at the app's own folder: the nearest one with a package.json.
+    let root = path.dirname(path.resolve(args.app));
+    while (!fs.existsSync(path.join(root, "package.json"))) {
+      const parent = path.dirname(root);
+      if (parent === root) break;
+      root = parent;
+    }
+    if (fs.existsSync(path.join(root, "package.json")))
+      app.getAppPath = () => root;
+    await import(pathToFileURL(path.resolve(args.app)).href);
+  }
 } catch (e) {
   fail(e);
 }

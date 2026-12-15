@@ -68,6 +68,10 @@ Save and click **Create vMix Preset**. The app writes `<folder name>.vmix` into 
 
 ![The report after creating the preset: one folder, no issues](assets/folder-player-report.png)
 
+Open the file in vMix to see the playlist inputs added after the `Cam` and `Mic` inputs from your base preset:
+
+![The generated Film Night preset open in vMix, with the playlist inputs after the Cam and Mic inputs from the base preset](assets/folder-player-vmix.png)
+
 The full guides are in the [documentation](docs/README.md), also reachable from the **Docs** button in the app.
 
 ## Download

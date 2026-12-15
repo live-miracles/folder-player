@@ -6,7 +6,7 @@ The playlist editor's preview view draws each thumbnail from the original file: 
 
 ## Decision
 
-- The app keeps a cache of thumbnails, made with the Windows thumbnailer (`nativeImage.createThumbnailFromPath`). Each thumbnail is a JPEG about 480px on its longest edge. It covers images, the four tiles of each photo folder, videos, and the first slide of a PowerPoint where the PC can render one. When a thumbnail can't be made, the icon shows as it does today.
+- The app keeps a cache of thumbnails, made with the Windows thumbnailer (`nativeImage.createThumbnailFromPath`). Each thumbnail is a JPEG about 480px on its longest edge, or a PNG when the original has transparency (a JPEG would turn clear pixels black and hide the camera placeholder behind a lower third). Cached files are named `<hash>.thumb`, as either format may be inside. It covers images, the four tiles of each photo folder, videos, and the first slide of a PowerPoint where the PC can render one. When a thumbnail can't be made, the icon shows as it does today.
 - The cache lives in the app's data folder, never in the content folder. Each thumbnail is named by a hash of the original's path. One `index.json` records, for each path, the size and modified time the thumbnail was made from and when it was last used.
 - When a folder is selected, a cached thumbnail shows at once. The original is then checked in the background with a `stat`. If its size or modified time changed, a new thumbnail is made and swapped in.
 - A thumbnail that isn't cached yet shows a neutral placeholder and fades in when it is ready, instead of black then a flash.

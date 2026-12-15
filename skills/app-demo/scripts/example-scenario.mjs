@@ -16,18 +16,30 @@ export function setup({ dialog }) {
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [DEMO] });
 }
 
+// Every thumbnail of the preview view has faded in (none is still a placeholder)
+const THUMBNAILS_READY = `[...document.querySelectorAll('#config-preview-view .thumb-placeholder')]
+  .every((p) => p.parentElement.classList.contains('is-ready'))`;
+
 export default async function run(d) {
+  // Thumbnails are made on a folder's first view, which takes seconds. Warm the cache
+  // before recording, then reset the page to its empty start.
+  await d.click("#select-play-folder-btn", { wait: 500 });
+  await d.click("#config-preview-view-btn", { wait: 300 });
+  await d.waitFor({ js: THUMBNAILS_READY }, { timeout: 30000 });
+  await d.js("localStorage.clear(); location.reload()");
+  await d.waitFor("#select-play-folder-btn");
+
   d.record.start();
   await d.sleep(700); // a beat on the empty start screen
 
-  // Browse opens the folder in the sidebar and its playlist in the editor
+  // Browse opens the folder in the sidebar and its playlist in the editor, which opens
+  // in the list view
   await d.click("#select-play-folder-btn", { wait: 1500 });
-  await d.click("#config-list-view-btn", { wait: 900 });
   await d.shot("config-list");
 
   await d.click("#config-preview-view-btn", { wait: 300 });
-  await d.waitFor("#config-preview-view input[type=checkbox]"); // async render
-  await d.sleep(1200);
+  await d.waitFor({ js: THUMBNAILS_READY }); // cached, so this takes a moment
+  await d.sleep(600);
 
   // Hidden checkbox inputs ignore a visible click: tag and click their <label>
   const card = `[...document.querySelectorAll('#config-preview-view section')].find(s => s.textContent.includes('03 Host'))`;

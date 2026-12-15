@@ -48,7 +48,7 @@ Build the app first (its own build script), then copy [`scripts/example-scenario
 
 - `<electron>` is the binary itself, `<repo>/node_modules/electron/dist/electron.exe` on Windows. `npx electron` swallows the output.
 - For a web app, pass `--url http://localhost:5173` instead of `--app`; with no Electron in the project, use `npx -y electron@<version you know>` as `<electron>`.
-- Options: `--size 1200x760` (window content size), `--timeout 300` (seconds).
+- Options: `--size 1280x720` (window content size; keep the demo 16:9, it is fine if not every file fits in the view), `--timeout 300` (seconds).
 
 Then read `<out>/log.txt`: it ends with `done: N frames` on success, or an `ERROR` with the stack.
 
@@ -71,5 +71,6 @@ Put the outputs in the repo's `assets/` folder as `<app>-demo.gif` and `<app>-<s
 - Electron waits for the ESM entry to finish before emitting `ready`, so a top-level `await app.whenReady()` deadlocks. `record.mjs` already avoids it; keep scenario `setup` synchronous or quick.
 - Frames come at about 5 fps (`capturePage` is slow). `render.py` replays them at real time, so UI motion looks right; keep cursor glides at the default 0.6 s.
 - A styled checkbox or radio is usually a hidden `<input>`: click its `<label>` (via `d.tag(... .closest('label'))`).
+- Thumbnails are made on a folder's first view (`record.mjs` starts from an empty cache) and take seconds, which is dead air on screen. Warm the cache before `d.record.start()`: open the folder, show the preview view, `waitFor` the thumbnails, then `localStorage.clear()` and reload (see `example-scenario.mjs`). `record.mjs` points `app.getAppPath()` at the app's folder so the helper processes that make them start the app, not the recorder.
 - If the app persists settings outside `userData` (a config file in the content folder, the registry), reset them in `setup` so each run starts the same.
 - A behaviour that looks wrong on screen during the demo may be a real app bug: report it to the user rather than only scripting around it.
