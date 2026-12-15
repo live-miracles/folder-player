@@ -29,7 +29,8 @@ export type ThumbnailCache = {
   // The cached thumbnail, without touching the original, or null. Counts as use.
   lookup(originalPath: string): Thumbnail | null;
   // Compares the original's size and modified time with what its thumbnail was made from,
-  // and makes a new thumbnail if they differ or there is none.
+  // and makes a new thumbnail if they differ or there is none, unless another file with the
+  // same size, modified time and extension already has one, which is copied.
   refresh(originalPath: string): Promise<ThumbnailRefresh>;
   // Keeps a JPEG the page made (a frame of a video) as the original's thumbnail, stamped
   // with the original's current size and modified time.
@@ -98,10 +99,20 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
 
   async function keep(originalPath: string, jpeg: Buffer): Promise<Thumbnail> {
     const { size, mtimeMs } = await fs.promises.stat(originalPath);
+    return keepFile(originalPath, { size, mtimeMs }, (file) =>
+      fs.promises.writeFile(file, jpeg),
+    );
+  }
+
+  async function keepFile(
+    originalPath: string,
+    { size, mtimeMs }: Stamp,
+    write: (file: string) => Promise<void>,
+  ): Promise<Thumbnail> {
     const file = thumbnailFile(originalPath);
     writing.add(path.basename(file));
     try {
-      await fs.promises.writeFile(file, jpeg);
+      await write(file);
       lastVersion = Math.max(now(), lastVersion + 1);
       const made: Entry = {
         size,
@@ -128,6 +139,27 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
     }
   }
 
+  // The same file kept in several folders under different names has the same size and
+  // modified time, so a thumbnail already made for one serves the others. Returns the
+  // path of that thumbnail, or null. The extension must match too, as a cheap guard
+  // against two unrelated files that happen to share a size and time.
+  function findTwin(originalPath: string, stamp: Stamp): string | null {
+    const extension = path.extname(originalPath).toLowerCase();
+    for (const [otherPath, entry] of entries) {
+      if (
+        otherPath === originalPath ||
+        entry.size !== stamp.size ||
+        entry.mtimeMs !== stamp.mtimeMs ||
+        path.extname(otherPath).toLowerCase() !== extension
+      ) {
+        continue;
+      }
+      const file = thumbnailFile(otherPath);
+      if (fs.existsSync(file)) return file;
+    }
+    return null;
+  }
+
   async function refresh(originalPath: string): Promise<ThumbnailRefresh> {
     try {
       const { size, mtimeMs } = await fs.promises.stat(originalPath);
@@ -139,6 +171,15 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
       ) {
         use(originalPath, entry);
         return { status: "unchanged" };
+      }
+      const twin = findTwin(originalPath, { size, mtimeMs });
+      if (twin) {
+        return {
+          status: "new",
+          thumbnail: await keepFile(originalPath, { size, mtimeMs }, (file) =>
+            fs.promises.copyFile(twin, file),
+          ),
+        };
       }
       const jpeg = await makeThumbnail(originalPath);
       if (isBlackFrame(originalPath, jpeg)) {

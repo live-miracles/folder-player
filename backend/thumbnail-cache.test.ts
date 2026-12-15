@@ -131,6 +131,49 @@ test("two files with the same name in different folders keep separate thumbnails
   assert.notEqual(cache.lookup(one)!.file, cache.lookup(two)!.file);
 });
 
+test("a copy of a file under another name and folder reuses the thumbnail", async () => {
+  const t = setup();
+  const cache = t.open();
+  const one = t.original("1_a.jpg", 10, path.join(t.contentDir, "one"));
+  const two = t.original("renamed.JPG", 10, path.join(t.contentDir, "two"));
+  await cache.refresh(one);
+
+  const result = await cache.refresh(two);
+  assert.equal(result.status, "new");
+  assert.equal(t.made.length, 1);
+  const hit = cache.lookup(two)!;
+  assert.notEqual(hit.file, cache.lookup(one)!.file);
+  assert.deepEqual(fs.readFileSync(hit.file), JPEG);
+  assert.deepEqual(await cache.refresh(two), { status: "unchanged" });
+});
+
+test("a file with a different size, time or extension is not taken for a copy", async () => {
+  const t = setup();
+  const cache = t.open();
+  await cache.refresh(t.original("1_a.jpg", 10));
+  const dir = path.join(t.contentDir, "other");
+  const otherSize = t.original("b.jpg", 11, dir);
+  const otherExtension = t.original("c.png", 10, dir);
+  const otherTime = path.join(dir, "d.jpg");
+  t.touch(otherTime, 10, 2_000_000);
+
+  for (const file of [otherSize, otherExtension, otherTime]) {
+    await cache.refresh(file);
+  }
+  assert.equal(t.made.length, 4);
+});
+
+test("a copy whose original thumbnail is gone makes its own thumbnail", async () => {
+  const t = setup();
+  const cache = t.open();
+  const one = t.original("1_a.jpg", 10, path.join(t.contentDir, "one"));
+  await cache.refresh(one);
+  fs.rmSync(cache.lookup(one)!.file);
+
+  await cache.refresh(t.original("b.jpg", 10, path.join(t.contentDir, "two")));
+  assert.equal(t.made.length, 2);
+});
+
 test("a failing thumbnailer reports failed and caches nothing", async () => {
   const t = setup();
   const cache = t.open();
@@ -333,6 +376,19 @@ test("the sweep removes cache files the index doesn't know about", async () => {
   await s.cache.sweep();
   assert.equal(fs.existsSync(stray), false);
   assert.notEqual(s.cache.lookup(file), null);
+});
+
+test("a reused thumbnail survives the sweep removing its source", async () => {
+  const s = sweepSetup();
+  const one = s.original("a.png", 10, path.join(s.contentDir, "one"));
+  const two = s.original("b.png", 10, path.join(s.contentDir, "two"));
+  await s.cache.refresh(one);
+  await s.cache.refresh(two);
+  s.clock.now = 7 * DAY_MS + 1;
+  s.cache.lookup(two);
+  await s.cache.sweep();
+  assert.equal(s.cache.lookup(one), null);
+  assert.deepEqual(fs.readFileSync(s.cache.lookup(two)!.file), JPEG);
 });
 
 test("the sweep keeps the index file", async () => {
