@@ -7,7 +7,9 @@ import test from "node:test";
 import {
   compareFiles,
   FILE_TYPES,
+  getFileTypeAsync,
   getFolderFiles,
+  getFolderPreviewImages,
   getLeadingKeys,
   getLeadingNumbers,
 } from "./file-manager.js";
@@ -85,6 +87,41 @@ test("getFolderFiles maps numbered files and ignores unnumbered files", () => {
         ?.some((file) => path.basename(file.path) === "03+08 Photos"),
       true,
     );
+  } finally {
+    fs.rmSync(folderPath, { recursive: true, force: true });
+  }
+});
+
+test("getFolderPreviewImages lists the first four images in key order and counts them all", async () => {
+  const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), "folder-player-"));
+  try {
+    for (const name of ["10.png", "2.jpg", "1.jpeg", "3.png", "4.jpg", "5.png"])
+      fs.writeFileSync(path.join(folderPath, name), "");
+    fs.writeFileSync(path.join(folderPath, "notes.txt"), "");
+    fs.mkdirSync(path.join(folderPath, "folder.jpg"));
+
+    const preview = await getFolderPreviewImages(folderPath);
+
+    assert.deepEqual(
+      preview.paths.map((file) => path.basename(file)),
+      ["1.jpeg", "2.jpg", "3.png", "4.jpg"],
+    );
+    assert.equal(preview.total, 6);
+  } finally {
+    fs.rmSync(folderPath, { recursive: true, force: true });
+  }
+});
+
+test("getFileTypeAsync tells a folder from a file by its type", async () => {
+  const folderPath = fs.mkdtempSync(path.join(os.tmpdir(), "folder-player-"));
+  try {
+    fs.writeFileSync(path.join(folderPath, "clip.mp4"), "");
+    assert.equal(await getFileTypeAsync(folderPath), FILE_TYPES.FOLDER);
+    assert.equal(
+      await getFileTypeAsync(path.join(folderPath, "clip.mp4")),
+      FILE_TYPES.VIDEO,
+    );
+    await assert.rejects(getFileTypeAsync(path.join(folderPath, "gone.mp4")));
   } finally {
     fs.rmSync(folderPath, { recursive: true, force: true });
   }

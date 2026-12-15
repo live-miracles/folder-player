@@ -1,5 +1,7 @@
 import { app, nativeImage } from "electron";
 
+import { encodeThumbnail } from "./thumbnail-format.js";
+
 // Runs in a second copy of the app, started by thumbnail-maker.ts. Windows makes a
 // thumbnail on the calling thread, and on a network share that takes seconds, so it is
 // done here where it can't stop the window.
@@ -17,7 +19,10 @@ process.on("message", (job: Job) => {
         height: job.size,
       });
       if (image.isEmpty()) throw new Error("The thumbnailer made no image");
-      process.send?.({ id: job.id, jpeg: image.toJPEG(80).toString("base64") });
+      process.send?.({
+        id: job.id,
+        image: encodeThumbnail(image).toString("base64"),
+      });
     } catch (error) {
       process.send?.({
         id: job.id,

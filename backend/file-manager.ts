@@ -46,7 +46,8 @@ export function compareFiles(a: string, b: string) {
   return a.localeCompare(b);
 }
 
-export function getFileType(filePath: string) {
+// The type of a file from its name alone, for callers that already know whether it is a folder
+export function fileTypeOf(filePath: string, isDirectory: boolean) {
   const IMAGE_EXT = [".jpg", ".png", ".jpeg"];
   const POWERPOINT_EXT = [".pptx"];
   const VIDEO_EXT = [
@@ -65,9 +66,7 @@ export function getFileType(filePath: string) {
   ];
   const AUDIO_EXT = [".mp3", ".wav", ".m4a", ".aac", ".wma", ".flac", ".ogg"];
 
-  const stat = fs.statSync(filePath);
-
-  if (stat.isDirectory()) return FILE_TYPES.FOLDER;
+  if (isDirectory) return FILE_TYPES.FOLDER;
   const ext = path.extname(filePath).toLowerCase();
 
   if (IMAGE_EXT.includes(ext)) return FILE_TYPES.IMAGE;
@@ -76,6 +75,15 @@ export function getFileType(filePath: string) {
   if (AUDIO_EXT.includes(ext)) return FILE_TYPES.AUDIO;
 
   return null;
+}
+
+export function getFileType(filePath: string) {
+  return fileTypeOf(filePath, fs.statSync(filePath).isDirectory());
+}
+
+// For the main process, where a stat on a network share must not block the window
+export async function getFileTypeAsync(filePath: string) {
+  return fileTypeOf(filePath, (await fs.promises.stat(filePath)).isDirectory());
 }
 
 function addFile(
@@ -117,12 +125,16 @@ export function getFolderFiles(folderPath: string) {
 
 // Async, so listing a photo folder on a slow network share never stalls the main process
 export async function getFolderPreviewImages(folderPath: string) {
-  const fileNames = (await fs.promises.readdir(folderPath, "utf8")).sort(
-    compareFiles,
-  );
-  const imagePaths = fileNames
-    .map((name) => path.join(folderPath, name))
-    .filter((filePath) => getFileType(filePath) === FILE_TYPES.IMAGE);
+  // The listing says which entries are folders, so no file is stat-ed one by one
+  const entries = (
+    await fs.promises.readdir(folderPath, { withFileTypes: true })
+  ).sort((a, b) => compareFiles(a.name, b.name));
+  const imagePaths = entries
+    .filter(
+      (entry) =>
+        fileTypeOf(entry.name, entry.isDirectory()) === FILE_TYPES.IMAGE,
+    )
+    .map((entry) => path.join(folderPath, entry.name));
 
   return {
     paths: imagePaths.slice(0, 4),

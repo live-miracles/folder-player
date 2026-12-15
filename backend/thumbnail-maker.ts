@@ -32,7 +32,7 @@ type Job = {
   tries?: number;
   path: string;
   size: number;
-  resolve: (jpeg: Buffer) => void;
+  resolve: (image: Buffer) => void;
   reject: (error: Error) => void;
 };
 
@@ -51,10 +51,10 @@ export function createThumbnailMaker(deps: ThumbnailMakerDeps): ThumbnailMaker {
       discard();
     }, deps.timeoutMs);
     helper.make(job.path, job.size).then(
-      (jpeg) => {
+      (image) => {
         if (over) return;
         clearTimeout(timer);
-        job.resolve(jpeg);
+        job.resolve(image);
         release(helper);
       },
       (error: unknown) => {

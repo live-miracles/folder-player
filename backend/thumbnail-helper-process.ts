@@ -16,7 +16,7 @@ export function startThumbnailHelper(appPath: string | null): Helper {
   let nextId = 0;
   const pending = new Map<
     number,
-    { resolve: (jpeg: Buffer) => void; reject: (error: Error) => void }
+    { resolve: (image: Buffer) => void; reject: (error: Error) => void }
   >();
   const failAll = (message: string) => {
     for (const { reject } of pending.values()) reject(new Error(message));
@@ -24,11 +24,11 @@ export function startThumbnailHelper(appPath: string | null): Helper {
   };
   child.on(
     "message",
-    (reply: { id: number; jpeg?: string; error?: string }) => {
+    (reply: { id: number; image?: string; error?: string }) => {
       const job = pending.get(reply.id);
       pending.delete(reply.id);
-      if (reply.jpeg !== undefined)
-        job?.resolve(Buffer.from(reply.jpeg, "base64"));
+      if (reply.image !== undefined)
+        job?.resolve(Buffer.from(reply.image, "base64"));
       else job?.reject(new Error(reply.error ?? "The thumbnailer failed"));
     },
   );

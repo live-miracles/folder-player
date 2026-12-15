@@ -21,7 +21,9 @@ only for a new module. Terms follow `GLOSSARY.md`.
   view, subfolder listing for the tree, nested playlist alerts (read apart, after the
   folder is shown). `read-folder-view.ts` reads a folder's state in a worker
   thread (`folder-view-worker.ts`) so a slow network share can't freeze the
-  window.
+  window. `folder-jobs.ts` does the same for Save and Create preset
+  (`folder-job-worker.ts`); the worker asks the main process to move an old
+  preset to the Recycle Bin.
 - `backend/config-file.ts` - the only module that reads and writes the config
   file (`folder-player.vfp`, and the legacy `folder-player.txt`).
 - `backend/file-manager.ts` - lists a folder's media and reads keys from file

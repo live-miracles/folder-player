@@ -12,11 +12,11 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 
-import { createPresetFileRecursively } from "./preset-generator.js";
+import { createPreset, saveFolderConfig } from "./folder-jobs.js";
 import { isBlackThumbnail } from "./black-frame.js";
 import {
   FILE_TYPES,
-  getFileType,
+  getFileTypeAsync,
   getFolderPreviewImages,
 } from "./file-manager.js";
 import {
@@ -34,7 +34,7 @@ import {
   createThumbnailMaker,
   type ThumbnailMaker,
 } from "./thumbnail-maker.js";
-import { writeConfig, type ItemOptions } from "./config-file.js";
+import type { ItemOptions } from "./config-file.js";
 import {
   findSavedDisplay,
   placeWindow,
@@ -123,10 +123,10 @@ function getThumbnailCache(): ThumbnailCache {
     now: Date.now,
     makeThumbnail: (originalPath) =>
       getThumbnailMaker().make(originalPath, THUMBNAIL_SIZE),
-    isBlackFrame: (originalPath, jpeg) =>
+    isBlackFrame: (originalPath, image) =>
       isBlackThumbnail(originalPath, () =>
         nativeImage
-          .createFromBuffer(jpeg)
+          .createFromBuffer(image)
           .resize({ width: 32, quality: "good" })
           .toBitmap(),
       ),
@@ -271,20 +271,14 @@ app.on("window-all-closed", () => {
 ipcMain.handle("select-play-folder", async (_, currentFolder?: string) => {
   const options: Electron.OpenDialogOptions = { properties: ["openDirectory"] };
 
-  try {
-    if (
-      currentFolder &&
-      fs.existsSync(currentFolder) &&
-      fs.statSync(currentFolder).isDirectory()
-    ) {
-      options.defaultPath = currentFolder;
-    }
-  } catch {
-    // If a network path is unavailable, fall back to the system default folder.
+  // If a network path is unavailable, fall back to the system default folder. The check
+  // gives up after a few seconds instead of leaving the window frozen.
+  if (currentFolder && (await folderExists(currentFolder))) {
+    options.defaultPath = currentFolder;
   }
 
-  const result = dialog.showOpenDialogSync(mainWindow, options);
-  return result?.[0] ?? null;
+  const result = await dialog.showOpenDialog(mainWindow, options);
+  return result.canceled ? null : (result.filePaths[0] ?? null);
 });
 
 ipcMain.handle("get-launch-folder", () => {
@@ -296,15 +290,9 @@ ipcMain.handle("get-launch-folder", () => {
 ipcMain.handle(
   "create-preset",
   (_, { folderPath, enableBus, collapse, customParentFolder }) => {
-    return createPresetFileRecursively(
-      folderPath,
-      enableBus,
-      collapse,
-      customParentFolder,
-      {
-        trash: (filePath) => shell.trashItem(filePath),
-      },
-    );
+    return createPreset(folderPath, enableBus, collapse, customParentFolder, {
+      trash: (filePath) => shell.trashItem(filePath),
+    });
   },
 );
 
@@ -313,7 +301,7 @@ ipcMain.handle(
 ipcMain.handle("play-media-file", async (_, filePath: string) => {
   let type: string | null = null;
   try {
-    type = getFileType(filePath);
+    type = await getFileTypeAsync(filePath);
   } catch {
     return false;
   }
@@ -322,11 +310,7 @@ ipcMain.handle("play-media-file", async (_, filePath: string) => {
   return (await shell.openPath(filePath)) === "";
 });
 ipcMain.handle("show-folder", async (_, folderPath: string) => {
-  try {
-    if (!fs.statSync(folderPath).isDirectory()) return false;
-  } catch {
-    return false;
-  }
+  if (!(await folderExists(folderPath))) return false;
   return (await shell.openPath(folderPath)) === "";
 });
 ipcMain.handle("get-folder-preview-images", async (_, folderPath) =>
@@ -364,13 +348,13 @@ ipcMain.handle("folder-exists", (_, folderPath: string) =>
 );
 ipcMain.handle(
   "save-folder-config",
-  async (
+  (
     _,
     {
       folderPath,
       config,
     }: { folderPath: string; config: [string, ItemOptions][] },
-  ) => writeConfig(folderPath, new Map(config)),
+  ) => saveFolderConfig(folderPath, config),
 );
 
 // ===== Zooming =====

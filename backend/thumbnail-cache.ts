@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-// A cached thumbnail: the JPEG's path in the cache folder, and a number that changes
+// A cached thumbnail: the image file's path in the cache folder, and a number that changes
 // whenever the thumbnail is replaced, so the page can tell a new picture from an old one.
 export type Thumbnail = { file: string; version: number };
 
@@ -18,11 +18,12 @@ export type ThumbnailCacheDeps = {
   // The folder the cache keeps its thumbnails and index in (never a content folder)
   dir: string;
   now: () => number;
-  // A JPEG of the original, about 480px on its longest edge. Rejects when it can't be made.
+  // A JPEG, or a PNG when the original has transparency, of the original, about 480px on
+  // its longest edge. Rejects when it can't be made.
   makeThumbnail: (originalPath: string) => Promise<Buffer>;
   // Whether a made thumbnail is all black (allowing for compression noise) and so
   // not worth keeping
-  isBlackFrame: (originalPath: string, jpeg: Buffer) => boolean;
+  isBlackFrame: (originalPath: string, image: Buffer) => boolean;
 };
 
 export type ThumbnailCache = {
@@ -34,7 +35,7 @@ export type ThumbnailCache = {
   refresh(originalPath: string): Promise<ThumbnailRefresh>;
   // Keeps a JPEG the page made (a frame of a video) as the original's thumbnail, stamped
   // with the original's current size and modified time.
-  store(originalPath: string, jpeg: Buffer): Promise<ThumbnailRefresh>;
+  store(originalPath: string, image: Buffer): Promise<ThumbnailRefresh>;
   // Writes the index now instead of after the short delay
   flush(): void;
   // Removes thumbnails unused for 7 days, then the least recently used until the cache is
@@ -63,10 +64,12 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
   // Thumbnail files being written, which the sweep must not take for strays
   const writing = new Set<string>();
 
+  // The extension says neither JPEG nor PNG: a thumbnail is either, and the page reads
+  // the picture's type from its bytes. A cache of earlier versions' .jpg files is swept as strays.
   const thumbnailFile = (originalPath: string) =>
     path.join(
       dir,
-      `${crypto.createHash("sha1").update(originalPath).digest("hex")}.jpg`,
+      `${crypto.createHash("sha1").update(originalPath).digest("hex")}.thumb`,
     );
 
   function flush(): void {
@@ -97,10 +100,10 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
     return use(originalPath, entry);
   }
 
-  async function keep(originalPath: string, jpeg: Buffer): Promise<Thumbnail> {
+  async function keep(originalPath: string, image: Buffer): Promise<Thumbnail> {
     const { size, mtimeMs } = await fs.promises.stat(originalPath);
     return keepFile(originalPath, { size, mtimeMs }, (file) =>
-      fs.promises.writeFile(file, jpeg),
+      fs.promises.writeFile(file, image),
     );
   }
 
@@ -130,10 +133,10 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
 
   async function store(
     originalPath: string,
-    jpeg: Buffer,
+    image: Buffer,
   ): Promise<ThumbnailRefresh> {
     try {
-      return { status: "new", thumbnail: await keep(originalPath, jpeg) };
+      return { status: "new", thumbnail: await keep(originalPath, image) };
     } catch {
       return { status: "failed" };
     }
@@ -181,14 +184,14 @@ export function createThumbnailCache(deps: ThumbnailCacheDeps): ThumbnailCache {
           ),
         };
       }
-      const jpeg = await makeThumbnail(originalPath);
-      if (isBlackFrame(originalPath, jpeg)) {
+      const image = await makeThumbnail(originalPath);
+      if (isBlackFrame(originalPath, image)) {
         // The old thumbnail is of a different file, so it must not outlive this check
         entries.delete(originalPath);
         saveSoon();
         return { status: "black" };
       }
-      return { status: "new", thumbnail: await keep(originalPath, jpeg) };
+      return { status: "new", thumbnail: await keep(originalPath, image) };
     } catch {
       return { status: "failed" };
     }
