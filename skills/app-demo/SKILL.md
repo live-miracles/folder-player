@@ -73,4 +73,3 @@ Put the outputs in the repo's `assets/` folder as `<app>-demo.gif` and `<app>-<s
 - A styled checkbox or radio is usually a hidden `<input>`: click its `<label>` (via `d.tag(... .closest('label'))`).
 - Thumbnails are made on a folder's first view (`record.mjs` starts from an empty cache) and take seconds, which is dead air on screen. Warm the cache before `d.record.start()`: open the folder, show the preview view, `waitFor` the thumbnails, then `localStorage.clear()` and reload (see `example-scenario.mjs`). `record.mjs` points `app.getAppPath()` at the app's folder so the helper processes that make them start the app, not the recorder.
 - If the app persists settings outside `userData` (a config file in the content folder, the registry), reset them in `setup` so each run starts the same.
-- A behaviour that looks wrong on screen during the demo may be a real app bug: report it to the user rather than only scripting around it.
