@@ -114,6 +114,9 @@ const recentList = document.getElementById("recent-folders-table")!;
 const selectPlayFolderBtn = document.getElementById(
   "select-play-folder-btn",
 ) as HTMLButtonElement;
+const closeFolderBtn = document.getElementById(
+  "close-folder-btn",
+) as HTMLButtonElement;
 
 const presetSettingsDialog = document.getElementById(
   "preset-settings-dialog",
@@ -490,6 +493,7 @@ function setContentFolder(folder: string, isPlaylist = false) {
   contentFolder = normalizeFolderPath(folder);
   writeText(store, STORAGE_KEYS.PLAY_FOLDER, contentFolder);
   tree.setRoot(contentFolder, isPlaylist);
+  closeFolderBtn.classList.toggle("hidden", !contentFolder);
   renderRecentFolders();
 }
 
@@ -670,7 +674,10 @@ async function showNestedPlaylistAlerts(folder: string, state: FolderView) {
 // Reloads the open folder from disk, after an edit or a refresh
 async function reloadCurrentFolder() {
   if (!currentFolder) return;
-  const state = await window.api.getFolderState(currentFolder);
+  const folder = currentFolder;
+  const state = await window.api.getFolderState(folder);
+  // Another folder was opened, or this one was closed, while it was read
+  if (folder !== currentFolder) return;
   currentView = state;
   renderConfigPage(state, relativeTitle(contentFolder, currentFolder));
   tree.markPlaylist(currentFolder, state.hasConfig);
@@ -689,6 +696,19 @@ function showNoFolder() {
     button: { label: "Browse…", onClick: () => void browseForFolder() },
   });
 }
+
+// Leaves no folder open, also the next time the app starts. Asks before dropping unsaved edits.
+async function closeFolder() {
+  if (!(await confirmDiscardChanges())) return;
+
+  loadToken++; // a folder still being read must not open after this
+  setLoading(false);
+  provisionalRoot = "";
+  showNoFolder();
+  setContentFolder("");
+  selectPlayFolderBtn.focus(); // the close button is hidden now
+}
+closeFolderBtn.addEventListener("click", () => void closeFolder());
 
 // ===== Browse =====
 async function browseForFolder() {
