@@ -908,10 +908,7 @@ async function generatePreset(folderPath: string) {
     (window as any).lucide?.createIcons();
 
     (document.getElementById("create-preset-alerts") as any).showModal();
-    (createdPreset
-      ? createdOpenBtn
-      : document.getElementById("created-close-btn")!
-    ).focus();
+    document.getElementById("created-close-btn")!.focus();
   } catch (err) {
     showErrorAlert(err);
   }

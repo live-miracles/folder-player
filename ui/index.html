@@ -100,20 +100,20 @@
           id="home-alerts-list"
           class="min-h-0 flex-1 space-y-3 overflow-y-auto p-5"
         ></div>
-        <div class="flex justify-end gap-2 border-t border-line px-5 py-3">
-          <form method="dialog">
-            <button id="created-close-btn" class="btn btn-sm btn-ghost">
-              Close
-            </button>
-          </form>
+        <div class="flex items-center gap-2 border-t border-line px-5 py-3">
+          <button id="created-open-btn" class="btn btn-sm">
+            <i data-lucide="external-link"></i>
+            Open in vMix
+          </button>
           <button id="created-show-btn" class="btn btn-sm">
             <i data-lucide="folder-output"></i>
             Show in File Explorer
           </button>
-          <button id="created-open-btn" class="btn btn-sm btn-primary">
-            <i data-lucide="external-link"></i>
-            Open in vMix
-          </button>
+          <form method="dialog" class="ml-auto">
+            <button id="created-close-btn" class="btn btn-sm btn-primary">
+              Close
+            </button>
+          </form>
         </div>
       </div>
     </dialog>
