@@ -302,7 +302,7 @@ test("getFolderState warns about out-of-range values in the config file", () => 
   }
 });
 
-test("getFolderView warns last about a missing config file and sends playlist items", () => {
+test("getFolderView reports a new folder as having no config file, without a warning, and sends playlist items", () => {
   const folderPath = fs.mkdtempSync(
     path.join(os.tmpdir(), "folder-player-view-no-config-"),
   );
@@ -319,7 +319,11 @@ test("getFolderView warns last about a missing config file and sends playlist it
     const view = getFolderView(folderPath);
 
     assert.equal(view.isContainer, false);
-    assert.equal(view.alerts.at(-1)!.msg, "No config file in the folder.");
+    assert.equal(view.hasConfig, false);
+    assert.deepEqual(
+      view.alerts.filter((alert) => alert.key === ""),
+      [],
+    );
     assert.deepEqual(
       view.items.map((item) => [item.key, item.overlay?.type ?? null]),
       [
@@ -494,7 +498,6 @@ test("getFolderView does not treat a folder with numbered media as a container",
 
     assert.equal(view.isContainer, false);
     assert.equal(view.hasConfig, false);
-    assert.equal(view.alerts.at(-1)!.msg, "No config file in the folder.");
   } finally {
     fs.rmSync(rootPath, { recursive: true, force: true });
   }

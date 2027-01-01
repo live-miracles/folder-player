@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { readFolderView } from "./read-folder-view.js";
+import { readFolderView } from "./folder-reads.js";
 
 test("readFolderView reads a folder's playlist items", async () => {
   const folderPath = fs.mkdtempSync(

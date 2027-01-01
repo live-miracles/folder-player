@@ -38,6 +38,23 @@ export type FolderView = {
   alerts: Alert[];
   hasConfig: boolean;
   isContainer: boolean; // no config file and no numbered media: nothing of its own to edit
+  presetFile: string | null;
+  presetStatus: PresetStatus;
+};
+
+// Mirrors PresetStatus in backend/preset-status.ts
+export type PresetStatus = "none" | "current" | "outdated" | "unknown";
+
+// Mirrors PlaylistSummary in backend/event-overview.ts
+export type PlaylistSummary = {
+  folder: string;
+  name: string;
+  items: number;
+  errors: number;
+  warnings: number;
+  presetFile: string | null;
+  presetStatus: PresetStatus;
+  failure: string | null;
 };
 
 // playlist is false for a note about the selected folder, which is not a playlist
@@ -46,6 +63,7 @@ export type PresetReport = {
   baseFile: string | null;
   alerts: Alert[];
   playlist: boolean;
+  presetFile: string | null;
 };
 
 // Mirrors Thumbnail and ThumbnailRefresh in backend/thumbnail-cache.ts
@@ -80,6 +98,9 @@ export interface FolderPlayerApi {
   refreshThumbnail(path: string): Promise<ThumbnailRefresh>;
   storeThumbnail(path: string, frame: string): Promise<ThumbnailRefresh>;
   getFolderState(folderPath: string): Promise<FolderView>;
+  getEventOverview(folderPath: string): Promise<PlaylistSummary[]>;
+  openPreset(presetFile: string): Promise<boolean>;
+  showPreset(presetFile: string): Promise<boolean>;
   getNestedPlaylistAlerts(folderPath: string): Promise<Alert[]>;
   listSubfolders(folderPath: string): Promise<SubfolderEntry[]>;
   playMediaFile(filePath: string): Promise<boolean>;

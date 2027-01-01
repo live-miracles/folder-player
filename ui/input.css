@@ -28,10 +28,10 @@
 /*
  * Design system: vMix look-alike, so people who work in vMix feel at home here.
  * The values are sampled from vMix's own dark skin: a flat slate canvas (#1e2328), flat grey
- * buttons with square corners, the deep blue of an input tile's title bar (#1a3c75), blue for
- * selection, Program green and Preview orange. No glow, blur or texture; vMix is a flat
- * control surface. Semantic colours only where they carry meaning (on-air, errors, warnings,
- * file-type tags).
+ * buttons with square corners, blue for selection and the one main action, Program green and
+ * Preview orange. No glow, blur or texture; vMix is a flat control surface. Strong colour means
+ * something is on or needs attention: bars and headers are neutral, and a file type colours only
+ * its icon and a thin stripe.
  */
 @theme {
   --font-sans:
@@ -54,10 +54,6 @@
   --color-line-faint: #252b31;
   --color-line: #333b44;
   --color-line-strong: #4a5663;
-
-  /* Title bar of a vMix input tile; used for table headers. */
-  --color-tile: #1a3c75;
-  --color-tile-ink: #ffffff;
 
   --color-ink: #e8ecef;
   --color-ink-muted: #c3cbd2;
@@ -100,9 +96,6 @@
   --color-line-faint: #e0e5ea;
   --color-line: #cfd6dd;
   --color-line-strong: #aeb8c2;
-
-  --color-tile: #1f4a8f;
-  --color-tile-ink: #ffffff;
 
   --color-ink: #161b20;
   --color-ink-muted: #38424c;
@@ -482,6 +475,11 @@
     opacity: 1;
   }
 
+  /* Save with unsaved changes: noticeable, but below the main action */
+  .btn-attention {
+    border-color: color-mix(in oklab, var(--color-warning) 65%, transparent);
+  }
+
   .btn-danger {
     background: var(--color-live);
     border-color: transparent;
@@ -702,6 +700,7 @@
   .opt-toggle {
     position: relative;
     display: inline-flex;
+    vertical-align: middle;
     flex-shrink: 0;
     cursor: pointer;
   }
@@ -777,53 +776,107 @@
     border-color: color-mix(in oklab, var(--color-success) 30%, transparent);
   }
 
+  /* A file type: only its icon has the type's colour */
   .tag {
-    --tag: var(--color-ink-subtle);
     display: inline-flex;
+    vertical-align: middle;
     align-items: center;
-    justify-content: center;
+    gap: 7px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--color-ink-muted);
+  }
+  .tag svg {
+    width: 14px;
+    height: 14px;
+    color: var(--tag);
+  }
+
+  /* The state of a preset or a report, as an icon and a word */
+  .status {
+    display: inline-flex;
+    vertical-align: middle;
+    align-items: center;
     gap: 6px;
-    height: 22px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--color-ink-muted);
+  }
+  .status svg {
+    width: 14px;
+    height: 14px;
+    color: var(--color-ink-subtle);
+  }
+  .status-ok svg {
+    color: var(--color-success);
+  }
+  .status-warning,
+  .status-warning svg {
+    color: var(--color-warning);
+  }
+
+  /* The state of the playlist in one line; opens the report when there are problems */
+  .report-toggle {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
     padding: 0 8px;
     border-radius: 3px;
-    font-size: 12px;
-    font-weight: 500;
-    white-space: nowrap;
-    color: var(--tag);
-    background: color-mix(in oklab, var(--tag) 13%, transparent);
-    border: 1px solid color-mix(in oklab, var(--tag) 24%, transparent);
+    color: var(--color-ink-subtle);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
   }
-  .tag::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--tag);
+  .report-toggle:hover {
+    background: var(--color-surface-3);
   }
-  /*
-     * Title bar of a preview card, like the bar over a vMix input tile. The tag-* class
-     * sets --tag; the bar is that colour pulled towards black so white text stays readable.
-     */
+  .report-toggle:disabled {
+    background: none;
+    cursor: default;
+  }
+  .report-toggle svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+  .report-toggle .report-chevron {
+    transition: transform 120ms;
+  }
+  .report-toggle[aria-expanded="true"] .report-chevron {
+    transform: rotate(90deg);
+  }
+  .report-toggle[aria-expanded="true"] .report-detail {
+    visibility: hidden;
+  }
+  /* The mark on a playlist item that the report names */
+  .item-problem svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* Title bar of a preview card. The tag-* class sets --tag, the colour of its stripe. */
   .tile-bar {
-    --tag: var(--color-tile);
+    --tag: var(--color-line-strong);
     display: flex;
     flex: 1 0 auto; /* takes up the spare height so thumbnails line up across a grid row */
-    align-items: stretch;
-    color: #fff;
-    background: color-mix(in oklab, var(--tag) 62%, #0b0f13);
-    border-bottom: 1px solid color-mix(in oklab, var(--tag) 40%, black);
+    align-items: center;
+    padding-right: 10px;
+    border-top: 2px solid var(--tag);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-surface-2);
+    color: var(--color-ink);
   }
   .tile-bar > div {
-    align-self: center;
-    padding: 6px 10px;
+    padding: 6px 8px 6px 0;
   }
   .tile-num {
-    display: grid;
     flex-shrink: 0;
-    min-width: 32px;
-    place-items: center;
-    padding: 0 6px;
-    background: rgb(0 0 0 / 0.28);
+    min-width: 34px;
+    padding: 0 8px 0 12px;
+    color: var(--color-ink-subtle);
     font-family: var(--font-mono);
     font-size: 13px;
     font-weight: 600;
@@ -835,7 +888,7 @@
     place-items: center;
     width: 16px;
     height: 16px;
-    color: rgb(255 255 255 / 0.8);
+    color: var(--tag);
   }
   .tile-icon svg {
     width: 15px;
@@ -847,27 +900,49 @@
     place-items: center;
     width: 22px;
     height: 22px;
-    border-radius: 4px;
-    color: rgb(255 255 255 / 0.85);
+    border-radius: 3px;
+    color: var(--color-ink-subtle);
   }
   .tile-play:hover {
-    color: #fff;
-    background: rgb(255 255 255 / 0.18);
+    color: var(--color-ink);
+    background: var(--color-surface-4);
   }
   .tile-play svg {
     width: 13px;
     height: 13px;
   }
 
-  /* Tag with a type icon in place of the dot */
-  .tag-labeled-icon::before {
-    display: none;
+  /* The thumbnail in front of a file in the list */
+  .list-thumb {
+    position: relative;
+    width: 64px;
+    height: 36px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 2px;
+    background: #000;
   }
-  .tag-labeled-icon svg {
-    width: 13px;
-    height: 13px;
-    color: var(--tag);
+  /* Keeps the edge of a black frame or a white slide visible against the row */
+  .list-thumb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border: 1px solid color-mix(in oklab, var(--color-ink) 20%, transparent);
+    border-radius: inherit;
+    pointer-events: none;
   }
+  .list-thumb-icon {
+    display: grid;
+    place-items: center;
+    background: var(--color-surface-3);
+    color: var(--color-ink-faint);
+  }
+  .list-thumb-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
   .tag-audio {
     --tag: var(--color-tag-audio);
   }
@@ -898,15 +973,61 @@
     padding: 10px 14px;
     text-align: left;
     font-size: 12px;
-    font-weight: 600;
-    color: var(--color-tile-ink);
-    background: var(--color-tile);
+    font-weight: 500;
+    color: var(--color-ink-subtle);
+    background: var(--color-surface-2);
+    white-space: nowrap;
     border-bottom: 1px solid var(--color-line);
   }
   .data-table td {
     padding: 8px 14px;
     border-bottom: 1px solid var(--color-line-faint);
     vertical-align: middle;
+  }
+  .data-table tbody tr:hover td {
+    background: color-mix(in oklab, var(--color-ink) 3%, transparent);
+  }
+  .data-table .option-cell {
+    width: 56px;
+    padding-right: 6px;
+    padding-left: 6px;
+    text-align: center;
+  }
+  /* At the minimum window size the file name keeps the room the other columns can spare */
+  @container (width < 42rem) {
+    .data-table th,
+    .data-table td {
+      padding-right: 8px;
+      padding-left: 8px;
+    }
+    .data-table .option-cell {
+      width: 44px;
+      padding-right: 2px;
+      padding-left: 2px;
+    }
+    .list-thumb {
+      width: 48px;
+      height: 27px;
+    }
+  }
+  /* A table heading keeps its alignment when it asks for one */
+  .data-table th.text-right {
+    text-align: right;
+  }
+  .overview-row {
+    cursor: pointer;
+  }
+  .overview-row td {
+    height: 46px;
+  }
+  .overview-name {
+    color: var(--color-ink);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  .overview-row:hover .overview-name {
+    color: var(--color-accent-ink);
   }
   .data-table tr.group-start td {
     border-top: 1px solid var(--color-line);

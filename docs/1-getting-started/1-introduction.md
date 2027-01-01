@@ -14,9 +14,9 @@ number them in the order they should play, and the app generates a vMix preset f
 
 2. Choose the folder with the **Browse** button in the left sidebar (the folders you
    open are kept under **Recent folders**). The playlist editor lists every playlist item
-   with its type and options, with a report of any problems above the list. If you choose
-   a folder that holds several playlists, they appear in the folder tree on the left; click
-   one to open it.
+   with its type and options, with a [report](../2-content-folder/2-options.md#report) of any
+   problems above the list. If you choose a folder that holds several playlists, you get an
+   [overview of the event](#several-playlists-at-once) instead.
 
 3. Review the playlist. For each item you can turn the camera and microphone on or off (for
    example, to put the host on camera over a lower-third image), and set loop, volume or
@@ -36,9 +36,17 @@ number them in the order they should play, and the app generates a vMix preset f
 
    ![The report after creating the preset: one folder, no issues](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-report.png)
 
-5. Open that preset in vMix.
+5. Click **Open in vMix** in that window.
 
    ![The generated Film Night preset open in vMix, with the playlist inputs after the Cam and Mic inputs from the base preset](https://raw.githubusercontent.com/live-miracles/folder-player/master/assets/folder-player-vmix.png)
+
+## Several playlists at once
+
+Choose the folder of a whole event to see every playlist below it in one table: how many items
+each has, its problems, and whether its preset is
+[up to date](../2-content-folder/2-options.md#is-the-preset-up-to-date). **Create All Presets**
+builds them all. A folder counts as a playlist once you have saved its options or created its
+preset, so a new day's folder is missing from the table until then.
 
 ## Supported inputs
 

@@ -8,6 +8,7 @@ import {
   pathFromRoot,
   relativeTitle,
   shortLocation,
+  shortFileLabel,
 } from "./paths.js";
 
 test("isInside is true for the folder itself and for folders below it, ignoring case", () => {
@@ -125,4 +126,12 @@ test("chooseContentFolder keeps the folder itself when it is not a playlist or h
     }),
     "E:\\Data\\Event\\Day 1",
   );
+});
+
+test("a file label is its name and the folder it is in", () => {
+  assert.equal(
+    shortFileLabel("D:\\Events\\Summit\\base.vmix"),
+    "base.vmix · Summit",
+  );
+  assert.equal(shortFileLabel("D:\\base.vmix"), "base.vmix");
 });

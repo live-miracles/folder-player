@@ -13,6 +13,7 @@ import {
   getExtraPresetNames,
 } from "./base-preset.js";
 import { buildPlaylist } from "./playlist.js";
+import { getPresetState } from "./preset-status.js";
 import type { Alert } from "./types.js";
 export const ALERT = { ERROR: "error", WARNING: "warning" };
 
@@ -50,6 +51,12 @@ export function getFolderState(folderPath: string) {
     alerts,
     basePreset,
     baseFile: basePreset.status === "found" ? basePreset.path : null,
+    ...getPresetState(
+      folderPath,
+      basePreset,
+      playlist.items,
+      configFile?.presetFingerprint ?? null,
+    ),
   };
 }
 
@@ -60,16 +67,6 @@ export function getFolderView(folderPath: string) {
   // A folder with no config file and no numbered media is a container, or an empty folder: it
   // has no playlist of its own to edit
   const isContainer = !hasConfig && state.items.length === 0;
-
-  let alerts = state.alerts;
-  if (isContainer) {
-    alerts = []; // base preset and config checks don't apply to a grouping folder
-  } else if (!hasConfig) {
-    alerts = [
-      ...alerts,
-      { key: "", type: ALERT.WARNING, msg: "No config file in the folder." },
-    ];
-  }
 
   // Every key with files or config, defaults filled in, so the page never needs its own
   const keys = new Set([
@@ -85,9 +82,12 @@ export function getFolderView(folderPath: string) {
       key,
       getItemOptions(state.config, key),
     ]),
-    alerts,
+    // Base preset and config checks don't apply to a grouping folder
+    alerts: isContainer ? [] : state.alerts,
     hasConfig,
     isContainer,
+    presetFile: state.presetFile,
+    presetStatus: state.presetStatus,
   };
 }
 
@@ -183,7 +183,7 @@ export function isHiddenFolder(name: string) {
 const LISTING_CONCURRENCY = 8;
 
 // Day 2 before Day 10
-function naturalCompare(a: string, b: string) {
+export function naturalCompare(a: string, b: string) {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 }
 

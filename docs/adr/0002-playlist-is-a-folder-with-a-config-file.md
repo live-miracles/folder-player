@@ -11,7 +11,7 @@ Create vMix Preset used to walk every folder below the one you selected and buil
 - Folders inside a playlist are never playlists. The walk stops at a playlist and does not read what is inside it. If a folder directly inside a playlist has a config file of its own, the playlist's report warns that it is ignored, and it is neither built nor opened.
 - On a folder with no config file, Create walks the folders below it and builds each playlist it finds. The folder's own numbered media is left alone, and the report says how many items were ignored and that saving its config makes it a playlist. Only when no playlist is found below does Create build the folder itself, from its numbered media.
 - Opening a folder in the app only reads it. Nothing is written until the user saves the config or creates the preset.
-- The sidebar tree lists one level at a time, only when a node is expanded, and checks each child for a config file. It never scans for playlists in advance.
+- The sidebar tree lists one level at a time, only when a node is expanded, and checks each child for a config file. It never scans for playlists in advance. (The event overview does, for the one container that is open: [ADR 0004](0004-event-overview-and-preset-status.md).)
 
 ## Consequences
 

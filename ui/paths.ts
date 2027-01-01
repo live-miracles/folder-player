@@ -90,6 +90,15 @@ export function shortLocation(folder: string) {
   return `${head}\\…\\${parts[parts.length - 1]}`;
 }
 
+// A file by its name and the folder it is in, which is the part of a long path people look for:
+// "base.vmix · Summit". A file directly on a drive or share has only its name.
+export function shortFileLabel(filePath: string) {
+  const parent = parentPath(filePath);
+  const folder = parent ? baseName(parent) : "";
+  const isNamed = folder !== "" && !/^[a-zA-Z]:$/.test(folder);
+  return isNamed ? `${baseName(filePath)} · ${folder}` : baseName(filePath);
+}
+
 // The title of a folder in the editor: its path below the content folder ("Day 1 / Morning"), or
 // its own name when it is the content folder
 export function relativeTitle(root: string, folder: string) {

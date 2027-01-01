@@ -89,6 +89,7 @@ export type ReadConfig = {
   config: FolderConfig;
   alerts: Alert[];
   preset: string | null; // file name of the last preset generated in the folder
+  presetFingerprint: string | null; // what that preset was built from (preset-status.ts)
 };
 
 // null when the folder has no config file
@@ -114,7 +115,12 @@ function unreadable(err: unknown): ReadConfig {
     type: "error",
     msg: `The config file can't be read: ${reason}`,
   };
-  return { config: new Map(), alerts: [alert], preset: null };
+  return {
+    config: new Map(),
+    alerts: [alert],
+    preset: null,
+    presetFingerprint: null,
+  };
 }
 
 export function parseConfig(text: string) {
@@ -163,9 +169,16 @@ function parseConfigFile(text: string): ReadConfig {
     config.set(key, parseItem(rawItem as Json, key, warn));
   }
 
-  const preset =
-    typeof data.preset === "string" && data.preset !== "" ? data.preset : null;
-  return { config, alerts, preset };
+  return {
+    config,
+    alerts,
+    preset: readString(data.preset),
+    presetFingerprint: readString(data.presetFingerprint),
+  };
+}
+
+function readString(value: unknown) {
+  return typeof value === "string" && value !== "" ? value : null;
 }
 
 // '03' → '3'; null when the item has no key made of a number and an optional _number
@@ -260,7 +273,7 @@ function readLegacyConfig(folderPath: string): ReadConfig | null {
   } catch {
     return null;
   }
-  return { ...parseLegacyConfig(text), preset: null };
+  return { ...parseLegacyConfig(text), preset: null, presetFingerprint: null };
 }
 
 // The text format of folder-player.txt. Words it doesn't recognise are dropped: no newer text
@@ -445,7 +458,7 @@ function saveRawConfig(folderPath: string, update: (raw: Json) => void) {
   update(raw);
 
   // version, preset and items first, so the file reads well; other fields follow
-  const { version, preset, items, ...rest } = raw;
+  const { version, preset, presetFingerprint, items, ...rest } = raw;
   const data: Json = {
     version:
       typeof version === "number" && version > FORMAT_VERSION
@@ -453,6 +466,8 @@ function saveRawConfig(folderPath: string, update: (raw: Json) => void) {
         : FORMAT_VERSION,
   };
   if (preset !== undefined) data.preset = preset;
+  if (presetFingerprint !== undefined)
+    data.presetFingerprint = presetFingerprint;
   data.items = Array.isArray(items) ? items : [];
   Object.assign(data, rest);
 
@@ -507,17 +522,21 @@ export async function hasConfigFileAsync(folderPath: string) {
   );
 }
 
-// Records the file name of the preset just generated in the folder. Creates the config file when
+// Records the preset just generated in the folder and what it was built from. Creates the config file when
 // the folder has none, and moves the items of a legacy folder-player.txt into it. Does nothing
 // when the .vfp file is there but can't be read: saving would replace the options in it, and the
 // page already reports the problem.
-export function writePresetName(folderPath: string, fileName: string) {
+export function writePreset(
+  folderPath: string,
+  preset: { name: string; fingerprint: string },
+) {
   const filePath = path.join(folderPath, CONFIG_FILE_NAME);
   if (fs.existsSync(filePath) && readRawConfig(folderPath) === null) return;
 
   const legacy = fs.existsSync(filePath) ? null : readLegacyConfig(folderPath);
   saveRawConfig(folderPath, (raw) => {
-    raw.preset = fileName;
+    raw.preset = preset.name;
+    raw.presetFingerprint = preset.fingerprint;
     if (legacy) raw.items = mergeItems(legacy.config, raw.items);
   });
 }

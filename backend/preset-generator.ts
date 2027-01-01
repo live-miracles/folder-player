@@ -1,24 +1,21 @@
 import fs from "fs";
 import path from "path";
 
-import {
-  getFolderState,
-  getNestedPlaylistAlerts,
-  isHiddenFolder,
-} from "./config-api.js";
+import { getFolderState, getNestedPlaylistAlerts } from "./config-api.js";
 import { FILE_TYPES } from "./file-manager.js";
+import { writePreset, type ItemOptions } from "./config-file.js";
 import {
-  hasConfigFileAsync,
-  writePresetName,
-  type ItemOptions,
-} from "./config-file.js";
-import { addInputs, isBasePresetName, type BasePreset } from "./base-preset.js";
+  addInputs,
+  getPresetName,
+  isBasePresetName,
+  type BasePreset,
+} from "./base-preset.js";
+import { findPlaylists } from "./playlist-walk.js";
+import { getPresetFingerprint } from "./preset-status.js";
 import type { PlaylistItem } from "./playlist.js";
 import type { Alert } from "./types.js";
 
 type PresetFile = { path: string; type: string; id: string };
-const MAX_TRAVERSED_DIRECTORIES = 1000;
-const MAX_DIRECTORY_ENTRIES = 1000;
 
 export type PresetOptions = {
   // Moves a file to the Recycle Bin. The generator runs without Electron in tests, so main.ts
@@ -32,11 +29,11 @@ export type PresetReport = {
   baseFile: string | null;
   alerts: Alert[];
   playlist: boolean;
+  presetFile: string | null; // the preset written, null when there is no base preset
 };
 
 // Builds the preset of the selected folder if it is a playlist, otherwise of every playlist below
-// it. A playlist is a folder with a config file, and nothing inside one is a playlist (ADR 0002),
-// so the walk stops at each playlist and never reads its photo folders.
+// it (see findPlaylists).
 export async function createPresetFileRecursively(
   folderPath: string,
   enableBus: string,
@@ -44,38 +41,8 @@ export async function createPresetFileRecursively(
   customParentFolder: string,
   options: PresetOptions,
 ) {
-  const resolvedFolderPath = path.resolve(folderPath);
-  if (path.parse(resolvedFolderPath).root === resolvedFolderPath) {
-    throw new Error(
-      "Please select a content folder instead of a filesystem root.",
-    );
-  }
-
+  const playlists = await findPlaylists(folderPath);
   const report: PresetReport[] = [];
-  let traversedDirectories = 0;
-
-  // The folders directly inside currentPath; the walk reads them without blocking the main
-  // process, as they may be on a network share
-  async function readSubfolders(currentPath: string) {
-    traversedDirectories++;
-    if (traversedDirectories > MAX_TRAVERSED_DIRECTORIES) {
-      throw new Error(
-        `The selected folder contains more than ${MAX_TRAVERSED_DIRECTORIES} directories. Please select a more specific content folder.`,
-      );
-    }
-
-    const entries = await fs.promises.readdir(currentPath, {
-      withFileTypes: true,
-    });
-    if (entries.length > MAX_DIRECTORY_ENTRIES) {
-      throw new Error(
-        `The folder '${currentPath}' contains more than ${MAX_DIRECTORY_ENTRIES} entries. Please select a more specific content folder.`,
-      );
-    }
-    return entries
-      .filter((entry) => entry.isDirectory() && !isHiddenFolder(entry.name))
-      .map((entry) => path.join(currentPath, entry.name));
-  }
 
   async function buildPlaylistPreset(playlistPath: string) {
     const state = getFolderState(playlistPath);
@@ -83,7 +50,9 @@ export async function createPresetFileRecursively(
       ...(state.config ? await getNestedPlaylistAlerts(playlistPath) : []),
       ...state.alerts,
     ];
+    let presetFile: string | null = null;
     if (state.basePreset.status === "found") {
+      presetFile = path.join(playlistPath, getPresetName(playlistPath));
       const presetAlerts = await createPresetFile(
         playlistPath,
         state.basePreset,
@@ -109,29 +78,12 @@ export async function createPresetFileRecursively(
       baseFile: state.baseFile,
       alerts,
       playlist: true,
+      presetFile,
     });
   }
 
-  // Below the selected folder: build a playlist where there is a config file, otherwise look in
-  // the folders inside
-  async function traverseDirectory(currentPath: string) {
-    if (await hasConfigFileAsync(currentPath)) {
-      await buildPlaylistPreset(currentPath);
-      return;
-    }
-    for (const subfolder of await readSubfolders(currentPath)) {
-      await traverseDirectory(subfolder);
-    }
-  }
-
-  if (await hasConfigFileAsync(folderPath)) {
-    await buildPlaylistPreset(folderPath);
-    return report;
-  }
-
-  for (const subfolder of await readSubfolders(folderPath)) {
-    await traverseDirectory(subfolder);
-  }
+  for (const playlist of playlists) await buildPlaylistPreset(playlist);
+  if (playlists.length === 1 && playlists[0] === folderPath) return report;
 
   // The folder's own numbered media is not a playlist unless nothing below is one: a stray file
   // like "30 years intro.mp4" must not turn a folder of playlists into one
@@ -143,6 +95,7 @@ export async function createPresetFileRecursively(
       folder: folderPath,
       baseFile: null,
       playlist: false,
+      presetFile: null,
       alerts: [
         {
           key: "",
@@ -210,7 +163,7 @@ async function createPresetFile(
     }
   }
 
-  const presetName = `${path.basename(folderPath)}.vmix`;
+  const presetName = getPresetName(folderPath);
   const outputPath = path.join(folderPath, presetName);
   fs.writeFileSync(
     outputPath,
@@ -224,7 +177,10 @@ async function createPresetFile(
     presetName,
     presetOptions,
   );
-  writePresetName(folderPath, presetName);
+  writePreset(folderPath, {
+    name: presetName,
+    fingerprint: getPresetFingerprint(base, items),
+  });
   return alerts;
 }
 

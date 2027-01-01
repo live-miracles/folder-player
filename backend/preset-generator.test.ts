@@ -447,11 +447,18 @@ const readConfigJson = (folderPath: string) =>
     fs.readFileSync(path.join(folderPath, "folder-player.vfp"), "utf-8"),
   );
 
+// The saved config without the fingerprint of the preset, which event-overview.test.ts covers
+function readConfigWithoutFingerprint(folderPath: string) {
+  const { presetFingerprint, ...config } = readConfigJson(folderPath);
+  assert.match(presetFingerprint, /^[0-9a-f]{64}$/);
+  return config;
+}
+
 test("createPresetFileRecursively records the preset name in a folder without a config file", async () => {
   await withContentFolder("Film Night", async (folderPath) => {
     await createPresetFileRecursively(folderPath, "", false, "", noTrash);
 
-    assert.deepEqual(readConfigJson(folderPath), {
+    assert.deepEqual(readConfigWithoutFingerprint(folderPath), {
       version: 1,
       preset: "Film Night.vmix",
       items: [],
@@ -465,7 +472,7 @@ test("createPresetFileRecursively records the preset name next to the existing i
 
     await createPresetFileRecursively(folderPath, "", false, "", noTrash);
 
-    assert.deepEqual(readConfigJson(folderPath), {
+    assert.deepEqual(readConfigWithoutFingerprint(folderPath), {
       version: 1,
       preset: "Film Night.vmix",
       items: [{ key: "1", loop: true }],
@@ -483,7 +490,7 @@ test("createPresetFileRecursively moves a legacy folder-player.txt into the new 
 
     await createPresetFileRecursively(folderPath, "", false, "", noTrash);
 
-    assert.deepEqual(readConfigJson(folderPath), {
+    assert.deepEqual(readConfigWithoutFingerprint(folderPath), {
       version: 1,
       preset: "Film Night.vmix",
       items: [{ key: "1", types: ["Video"], loop: true, volume: 50 }],

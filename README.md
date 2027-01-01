@@ -30,7 +30,7 @@ _Pick a folder, review the playlist, turn on the camera and mic for the host's l
 - **Camera and mic layers.** Turn the `Cam` and `Mic` inputs from your base preset on or off for each item, set its volume and loop, and set the slide time for slideshows.
 - **Your base preset, extended.** Your cameras, mics and outputs stay as you set them up in `base.vmix`; the playlist is added on top.
 - **Problems before you go live.** A report flags issues such as an audio file with nothing to show, a video covered by an overlay, or a camera option with no `Cam` input in the base preset.
-- **Many sessions at once.** Point it at a parent folder and it creates a preset for every subfolder that has a config.
+- **A whole event at a glance.** Open the event's folder to see every playlist in it with its problems and whether its preset is up to date, and create all the presets in one go.
 
 ## How it works
 
@@ -64,11 +64,11 @@ Switch to the preview view to see each item's media at a glance:
 
 ### 3. Create the vMix preset
 
-Save and click **Create vMix Preset**. The app writes `<folder name>.vmix` into the content folder and shows a report. Open that file in vMix and you're ready to play.
+Save and click **Create vMix Preset**. The app writes `<folder name>.vmix` into the content folder and shows a report. Click **Open in vMix** and you're ready to play.
 
 ![The report after creating the preset: one folder, no issues](assets/folder-player-report.png)
 
-Open the file in vMix to see the playlist inputs added after the `Cam` and `Mic` inputs from your base preset:
+In vMix, the playlist inputs come after the `Cam` and `Mic` inputs from your base preset:
 
 ![The generated Film Night preset open in vMix, with the playlist inputs after the Cam and Mic inputs from the base preset](assets/folder-player-vmix.png)
 

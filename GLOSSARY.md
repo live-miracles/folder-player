@@ -9,7 +9,7 @@ The number at the start of a file or folder name that sets its place in the play
 _Avoid_: index, sequence number, prefix
 
 **Config file**:
-The `folder-player.vfp` file in a content folder: JSON holding the item options for each key and the file name of the preset last generated there.
+The `folder-player.vfp` file in a content folder: JSON holding the item options for each key, and the file name and fingerprint of the preset last generated there.
 _Avoid_: config text, settings file, options file
 
 **Content folder**:
@@ -23,6 +23,10 @@ _Avoid_: playlist folder
 **Container**:
 A folder that has no config file and groups playlists in its subfolders.
 _Avoid_: parent folder, group
+
+**Event overview**:
+The table shown for a container in place of the playlist editor: every playlist below it with its number of items, problems and preset status.
+_Avoid_: dashboard, container page
 
 **Playlist item**:
 The files sharing one key that play as one vMix input, together with its overlay and layers.
@@ -39,6 +43,10 @@ _Avoid_: overlay (for Mic and Cam)
 **Base preset**:
 The `base.vmix` file a generated preset starts from, found in the content folder or its parent; it provides the Cam and Mic inputs.
 _Avoid_: template, base file
+
+**Preset status**:
+Whether a playlist's generated preset exists and still matches the base preset, files and item options it was built from.
+_Avoid_: sync state, freshness
 
 **Item options**:
 The settings one key has in the config file: its file types, camera, microphone, loop, volume and seconds per slide.
@@ -57,5 +65,5 @@ The part of the window that shows the selected folder's playlist items and edits
 _Avoid_: config page, config view
 
 **Thumbnail**:
-The small picture of a playlist item's image, video, photo folder or PowerPoint shown in the playlist editor's preview view. "Preview" names only the view.
+The small picture of a playlist item's image, video, photo folder or PowerPoint shown in the playlist editor. "Preview" names only the view with large thumbnails.
 _Avoid_: preview, preview image

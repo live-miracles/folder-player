@@ -20,6 +20,11 @@ export type BasePreset =
 
 const BASE_NAME = /^base(\s.*)?\.vmix$/i;
 
+// The file name of the preset generated for a folder
+export function getPresetName(folderPath: string) {
+  return `${path.basename(folderPath)}.vmix`;
+}
+
 export function isBasePresetName(fileName: string) {
   return BASE_NAME.test(fileName);
 }
@@ -116,7 +121,7 @@ export function getBasePresetAlerts(
 
 // .vmix files in the folder that are neither a base preset nor the preset this app generates
 export function getExtraPresetNames(folderPath: string) {
-  const generatedName = `${path.basename(folderPath)}.vmix`.toLowerCase();
+  const generatedName = getPresetName(folderPath).toLowerCase();
 
   return fs
     .readdirSync(folderPath, { withFileTypes: true })

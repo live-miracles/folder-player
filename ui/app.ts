@@ -7,15 +7,19 @@ import {
   renderConfigPage,
 } from "./config.js";
 import { hideEditorMessage, showEditorMessage } from "./editor-message.js";
+import { EventOverview } from "./overview-page.js";
+import { openPreset, showPreset } from "./preset-actions.js";
+import { countAlerts, createdTitle } from "./report.js";
 import { failOpening, finishOpening, startOpening } from "./opening.js";
 import {
+  errorText,
   showErrorAlert,
   showSuccessAlert,
   escapeHtml,
   getAlertItemHtml,
   getReportSummaryHtml,
 } from "./utils.js";
-import type { Alert, FolderView } from "./types.js";
+import type { Alert, FolderView, PresetReport } from "./types.js";
 import {
   addRecentFolder as addRecent,
   groupRecentFolders,
@@ -31,6 +35,7 @@ import {
   normalizeFolderPath,
   parentPath,
   relativeTitle,
+  shortFileLabel,
 } from "./paths.js";
 import { FolderTree } from "./tree.js";
 import {
@@ -528,8 +533,25 @@ function setLoading(loading: boolean) {
   configPage.setAttribute("aria-busy", String(loading));
 }
 
+// The playlists below a container, shown in place of the playlist editor
+const eventOverview = new EventOverview({
+  onOpen: (folder) => void openFolder(folder),
+  onLoaded: updateActionButtons,
+});
+
 function updateActionButtons() {
-  generatePresetBtn.disabled = !currentFolder;
+  const isContainer = currentView?.isContainer === true;
+  generatePresetBtn.disabled =
+    !currentFolder || (isContainer && eventOverview.isEmpty());
+  generatePresetBtn.title = isContainer
+    ? "Create the vMix preset of every playlist below this folder"
+    : "Create the vMix preset for this folder";
+  document
+    .getElementById("generate-one-label")!
+    .classList.toggle("hidden", isContainer);
+  document
+    .getElementById("generate-all-label")!
+    .classList.toggle("hidden", !isContainer);
   refreshConfigBtn.disabled = !currentFolder;
   openFolderBtn.disabled = !currentFolder;
 }
@@ -540,11 +562,13 @@ function updateDirtyDot() {
 configPage.addEventListener("input", updateDirtyDot);
 configPage.addEventListener("change", updateDirtyDot);
 
-function errorText(err: unknown) {
-  return String(err instanceof Error ? err.message : err).replace(
-    /^Error invoking remote method '[^']+': (Error: )?/,
-    "",
-  );
+// Draws the open folder: its playlist, or the overview of the playlists below it
+function renderFolder(folder: string, state: FolderView) {
+  currentView = state;
+  renderConfigPage(state, relativeTitle(contentFolder, folder));
+  if (state.isContainer) void eventOverview.show(folder);
+  else eventOverview.hide();
+  updateActionButtons();
 }
 
 // Opens a folder in the editor: a folder inside the content folder keeps it and is shown in the
@@ -643,9 +667,7 @@ function showFolder(folder: string, state: FolderView) {
   saveRecentFolders(setRecentLast(recentFolders, contentFolder, folder));
 
   currentFolder = folder;
-  currentView = state;
-  renderConfigPage(state, relativeTitle(contentFolder, folder));
-  updateActionButtons();
+  renderFolder(folder, state);
   void showNestedPlaylistAlerts(folder, state);
 
   tree.markPlaylist(folder, state.hasConfig);
@@ -678,8 +700,7 @@ async function reloadCurrentFolder() {
   const state = await window.api.getFolderState(folder);
   // Another folder was opened, or this one was closed, while it was read
   if (folder !== currentFolder) return;
-  currentView = state;
-  renderConfigPage(state, relativeTitle(contentFolder, currentFolder));
+  renderFolder(folder, state);
   tree.markPlaylist(currentFolder, state.hasConfig);
   updateDirtyDot();
 }
@@ -688,6 +709,7 @@ function showNoFolder() {
   currentFolder = "";
   currentView = null;
   clearConfigPage();
+  eventOverview.hide();
   updateActionButtons();
   showEditorMessage({
     icon: "folder-open",
@@ -778,6 +800,11 @@ window.addEventListener("keydown", (e) => {
     setSidebarCollapsed(!appElement.classList.contains("sidebar-collapsed"));
   }
 
+  if (key.toLowerCase() === "s") {
+    e.preventDefault();
+    if (!document.querySelector("dialog[open]")) saveConfigBtn.click();
+  }
+
   if (key === "=" || key === "+") {
     e.preventDefault();
     window.api.zoomIn();
@@ -795,6 +822,48 @@ window.addEventListener("keydown", (e) => {
 });
 
 // ===== Creating the preset =====
+
+const createdOpenBtn = document.getElementById("created-open-btn")!;
+const createdShowBtn = document.getElementById("created-show-btn")!;
+let createdPreset: string | null = null;
+createdOpenBtn.addEventListener("click", () => {
+  if (createdPreset) void openPreset(createdPreset);
+});
+createdShowBtn.addEventListener("click", () => {
+  if (createdPreset) void showPreset(createdPreset);
+});
+document.getElementById("home-alerts-list")!.addEventListener("click", (e) => {
+  const button = (e.target as Element).closest<HTMLElement>(
+    "[data-preset-file]",
+  );
+  if (button) void openPreset(button.dataset.presetFile!);
+});
+
+// A folder in the window shown after Create: what was written, and its report
+function getCreatedRowHtml(report: PresetReport, canOpen: boolean) {
+  const { errors, warnings } = countAlerts(report.alerts);
+  const title = report.presetFile ?? report.folder;
+  const base = report.baseFile
+    ? `Base: ${shortFileLabel(report.baseFile)}`
+    : "Base preset not found";
+  const openHtml =
+    canOpen && report.presetFile
+      ? `<button type="button" class="btn btn-sm" data-preset-file="${escapeHtml(report.presetFile)}"><i data-lucide="external-link"></i>Open in vMix</button>`
+      : "";
+  const alertsHtml = report.alerts.length
+    ? `<ul class="mt-3 space-y-2.5 border-t border-line pt-3">${report.alerts.map(getAlertItemHtml).join("")}</ul>`
+    : "";
+  return `<div class="rounded-xl border border-line bg-surface-2 p-4">
+      <div class="flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <h3 class="truncate font-semibold" title="${escapeHtml(title)}">${escapeHtml(baseName(title))}</h3>
+          ${report.playlist ? `<p class="mt-0.5 truncate text-xs text-ink-subtle" title="${escapeHtml(report.baseFile ?? "")}">${escapeHtml(base)}</p>` : ""}
+        </div>
+        <div class="flex shrink-0 items-center gap-3">${canOpen ? getReportSummaryHtml(errors, warnings) : ""}${openHtml}</div>
+      </div>
+      ${alertsHtml}
+    </div>`;
+}
 
 // Generates the preset(s) for the folder with the preset settings and shows the report. Errors
 // are shown here too.
@@ -821,50 +890,28 @@ async function generatePreset(folderPath: string) {
       return;
     }
 
-    const folderText = playlists.length === 1 ? "folder" : "folders";
     document.getElementById("preset-creation-summary")!.textContent =
-      `Created presets for ${playlists.length} ${folderText}`;
+      createdTitle(reports);
+    const total = countAlerts(reports.flatMap((report) => report.alerts));
+    document.getElementById("preset-report-summary")!.innerHTML =
+      getReportSummaryHtml(total.errors, total.warnings);
 
-    const allAlerts = reports.flatMap((r) => r.alerts);
-    const totalErrors = allAlerts.filter((a) => a.type === "error").length;
-    const totalWarnings = allAlerts.filter((a) => a.type === "warning").length;
-    const summaryContainer = document.getElementById("preset-report-summary")!;
-
-    if (totalErrors === 0 && totalWarnings === 0) {
-      summaryContainer.innerHTML =
-        '<span class="chip chip-success">No issues</span>';
-    } else {
-      summaryContainer.innerHTML = getReportSummaryHtml(
-        totalErrors,
-        totalWarnings,
-      );
-    }
-
-    reports.forEach((report) => {
-      const folderReportDiv = document.createElement("div");
-      folderReportDiv.className =
-        "rounded-xl border border-line bg-surface-2 p-4";
-
-      let html = `
-                <div class="flex items-start justify-between gap-4">
-                    <div class="min-w-0">
-                      <h3 class="flex items-center gap-2 font-semibold"><i data-lucide="folder" class="h-4 w-4 shrink-0 text-ink-faint"></i><span class="truncate" title="${escapeHtml(report.folder)}">${escapeHtml(report.folder)}</span></h3>
-                      ${report.playlist ? `<p class="mt-0.5 truncate pl-6 text-xs text-ink-subtle" title="${escapeHtml(report.baseFile ?? "Base preset not found")}">Base: ${escapeHtml(report.baseFile ?? "Not found")}</p>` : ""}
-                    </div>
-                    ${report.alerts && report.alerts.length > 0 ? "" : '<span class="chip chip-success shrink-0">No issues</span>'}
-                </div>
-            `;
-      if (report.alerts && report.alerts.length > 0) {
-        html += `<ul class="mt-3 space-y-2.5 border-t border-line pt-3">${report.alerts.map(getAlertItemHtml).join("")}</ul>`;
-      }
-
-      folderReportDiv.innerHTML = html;
-      alertsList.appendChild(folderReportDiv);
-    });
+    // One preset is opened from the foot of the window, several from their own rows
+    const created = reports.flatMap((report) => report.presetFile ?? []);
+    createdPreset = created.length === 1 ? created[0] : null;
+    for (const button of [createdOpenBtn, createdShowBtn])
+      button.classList.toggle("hidden", createdPreset === null);
+    alertsList.innerHTML = reports
+      .map((report) => getCreatedRowHtml(report, created.length > 1))
+      .join("");
 
     (window as any).lucide?.createIcons();
 
     (document.getElementById("create-preset-alerts") as any).showModal();
+    (createdPreset
+      ? createdOpenBtn
+      : document.getElementById("created-close-btn")!
+    ).focus();
   } catch (err) {
     showErrorAlert(err);
   }
@@ -957,15 +1004,12 @@ async function saveAndGeneratePreset() {
       if (!(await saveConfig(folderPath))) return;
     }
     await generatePreset(folderPath);
-    // Creating the preset of a new folder gave it a config file, so it is a playlist now
-    if (
-      folderKey(currentFolder) === folderKey(folderPath) &&
-      !currentView?.hasConfig
-    ) {
+    // The preset's status changed, and a new folder got a config file, so it is a playlist now
+    if (folderKey(currentFolder) === folderKey(folderPath)) {
       await reloadCurrentFolder().catch(() => {});
     }
   } finally {
-    generatePresetBtn.disabled = !currentFolder;
+    updateActionButtons();
   }
 }
 

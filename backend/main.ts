@@ -24,7 +24,7 @@ import {
   getNestedPlaylistAlerts,
   listSubfolders,
 } from "./config-api.js";
-import { readFolderView } from "./read-folder-view.js";
+import { readEventOverview, readFolderView } from "./folder-reads.js";
 import {
   createThumbnailCache,
   type ThumbnailCache,
@@ -313,6 +313,24 @@ ipcMain.handle("show-folder", async (_, folderPath: string) => {
   if (!(await folderExists(folderPath))) return false;
   return (await shell.openPath(folderPath)) === "";
 });
+// Opens a preset in vMix, the default app for .vmix files where vMix is installed. Only a .vmix
+// file is opened or shown, so the page can't launch an arbitrary file.
+ipcMain.handle("open-preset", async (_, presetFile: string) => {
+  if (!(await isPresetFile(presetFile))) return false;
+  return (await shell.openPath(presetFile)) === "";
+});
+ipcMain.handle("show-preset", async (_, presetFile: string) => {
+  if (!(await isPresetFile(presetFile))) return false;
+  shell.showItemInFolder(presetFile);
+  return true;
+});
+async function isPresetFile(filePath: string) {
+  if (path.extname(filePath).toLowerCase() !== ".vmix") return false;
+  return fs.promises.stat(filePath).then(
+    (stat) => stat.isFile(),
+    () => false,
+  );
+}
 ipcMain.handle("get-folder-preview-images", async (_, folderPath) =>
   getFolderPreviewImages(folderPath),
 );
@@ -337,6 +355,13 @@ ipcMain.handle("store-thumbnail", (_, originalPath: string, frame: string) =>
 ipcMain.handle("get-folder-state", (_, folderPath: string) =>
   readFolderView(folderPath),
 );
+// Only the newest overview is shown, so an older one still being read is stopped
+let overviewRead: AbortController | null = null;
+ipcMain.handle("get-event-overview", (_, folderPath: string) => {
+  overviewRead?.abort();
+  overviewRead = new AbortController();
+  return readEventOverview(folderPath, overviewRead.signal);
+});
 ipcMain.handle("get-nested-playlist-alerts", (_, folderPath: string) =>
   getNestedPlaylistAlerts(folderPath),
 );

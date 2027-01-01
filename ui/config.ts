@@ -6,8 +6,16 @@ import {
   THUMBNAIL_WIDTH,
 } from "./video-frame.js";
 import { fillThumbnails, type ThumbnailSlot } from "./thumbnails.js";
-import { hideEditorMessage, showEditorMessage } from "./editor-message.js";
-import { escapeHtml, getAlertItemHtml, getReportSummaryHtml } from "./utils.js";
+import { hideEditorMessage } from "./editor-message.js";
+import { shortFileLabel } from "./paths.js";
+import { openPreset } from "./preset-actions.js";
+import {
+  itemProblem,
+  PRESET_STATUS,
+  summarizeReport,
+  type ReportLevel,
+} from "./report.js";
+import { escapeHtml, getAlertItemHtml } from "./utils.js";
 import type {
   Alert,
   FolderView,
@@ -36,7 +44,6 @@ export const FILE_TYPES = {
   FOLDER: "Photos",
   POWERPOINT: "PowerPoint",
 };
-const ALERT = { ERROR: "error", WARNING: "warning" };
 const TYPE_META: Record<string, { tag: string; label: string }> = {
   Video: { tag: "tag-video", label: "Video" },
   AudioFile: { tag: "tag-audio", label: "Audio" },
@@ -48,6 +55,12 @@ const OPTION_META: Record<string, { icon: string; label: string }> = {
   cam: { icon: "video", label: "Camera" },
   mic: { icon: "mic", label: "Microphone" },
   loop: { icon: "repeat", label: "Loop" },
+};
+
+const REPORT_ICON: Record<ReportLevel, string> = {
+  error: "circle-x",
+  warning: "triangle-alert",
+  ok: "circle-check",
 };
 
 // Counts each time the editor is drawn, so a photo folder read that finishes after the
@@ -65,7 +78,13 @@ const configListViewBtn = document.getElementById(
 const configPreviewViewBtn = document.getElementById(
   "config-preview-view-btn",
 ) as HTMLButtonElement;
-const configViewToggle = document.getElementById("config-view-toggle")!;
+const statusBar = document.getElementById("config-alerts")!;
+const reportToggle = document.getElementById(
+  "report-toggle",
+) as HTMLButtonElement;
+const presetOpenBtn = document.getElementById(
+  "preset-open-btn",
+) as HTMLButtonElement;
 const configTable = document.getElementById(
   "config-table",
 ) as HTMLTableSectionElement;
@@ -79,16 +98,19 @@ let shownConfig: EditedConfig | undefined;
 let isRendering = false;
 
 let currentConfigState: ConfigState | null = null;
+// The report's messages are closed until asked for, and close again with another folder
+let isReportOpen = false;
 let configViewMode = readConfigViewMode(localStorage);
 showViewModeOnPage();
 
 // Shows a folder in the editor. title is what the header calls it.
 export function renderConfigPage(state: ConfigState, title: string) {
+  if (state.folder !== currentConfigState?.folder) isReportOpen = false;
   currentConfigState = state;
   shownConfig = undefined;
   renderConfigTitle(title, state.folder, state.baseFile, state.isContainer);
 
-  renderFolderAlerts(state.alerts);
+  renderStatusBar(state.alerts);
 
   renderConfigContent();
 }
@@ -101,14 +123,9 @@ export function clearConfigPage() {
   editorDrawId++;
   configTable.innerHTML = "";
   configPreviewView.innerHTML = "";
-  for (const element of [
-    configListView,
-    configPreviewScroll,
-    configViewToggle,
-  ]) {
+  for (const element of [configListView, configPreviewScroll, statusBar]) {
     element.classList.add("hidden");
   }
-  renderFolderAlerts([]);
   document.getElementById("config-title")!.textContent = "";
   document.getElementById("config-title")!.title = "";
   document.getElementById("config-base")!.textContent = "";
@@ -125,18 +142,10 @@ function renderConfigContent() {
   const configMap = new Map(currentConfigState.config);
 
   updateConfigViewButtons();
-  // A container has no playlist of its own, so there is nothing to list
+  // A container has no playlist of its own; the event overview takes this place
   const isContainer = currentConfigState.isContainer;
-  if (isContainer) {
-    showEditorMessage({
-      icon: "folder-tree",
-      title: "This folder groups playlists",
-      body: "It has no playlist of its own. Open a playlist from the folders on the left, or use Create vMix Preset to build a preset for every playlist below this folder.",
-    });
-  } else {
-    hideEditorMessage();
-  }
-  configViewToggle.classList.toggle("hidden", isContainer);
+  hideEditorMessage();
+  statusBar.classList.toggle("hidden", isContainer);
   configListView.classList.toggle(
     "hidden",
     isContainer || configViewMode !== "list",
@@ -150,10 +159,7 @@ function renderConfigContent() {
     !isContainer && configViewMode === "preview",
   );
   // List view keeps a readable max width; the block grid uses the full width
-  const configAlerts = document.getElementById("config-alerts")!;
-  for (const cls of ["mx-auto", "w-full", "max-w-300"]) {
-    configAlerts.classList.toggle(cls, configViewMode === "list");
-  }
+  statusBar.classList.toggle("max-w-300", configViewMode === "list");
 
   isRendering = true;
   updateSaveButton();
@@ -171,27 +177,42 @@ function renderListConfig(configMap: Map<string, ItemOptions>) {
   let i = 0;
   for (const { key, files, overlay } of currentConfigState!.items) {
     const types = files.map((f) => f.type);
-    const optionsHtml = getOptionsHtml(key, types, configMap.get(key)!);
+    const options = getOptionsHtml(key, types, configMap.get(key)!);
 
     const rowClass = i++ > 0 ? "group-start" : "";
 
-    const tab = '<span class="mr-2 ml-1 text-ink-faint">↳</span>';
     files.forEach((file, fileIndex) => {
-      html += `<tr class="${fileIndex === 0 ? rowClass : ""} hover:bg-ink/[0.03]">`;
-      if (fileIndex === 0) {
-        html += `<td rowspan="${files.length}" class="font-mono text-[13px] font-medium text-ink-subtle">${escapeHtml(key)}</td>`;
-      }
+      const spanned = (content: string, className: string) =>
+        fileIndex === 0
+          ? `<td rowspan="${files.length}" class="${className}">${content}</td>`
+          : "";
       // Indent an overlay under its main file; a camera image's overlay has no file above it
       const isIndented = file.id === overlay?.id && files.length > 1;
-      html += `<td class="break-words text-ink">${isIndented ? tab : ""}${escapeHtml(getFileName(file.path))}${getPlayButtonHtml(file, "btn btn-sm btn-ghost btn-icon ml-1 align-middle")}</td>`;
-      html += `<td>${getFileTypeHtml(file.type, key)}</td>`;
-      if (fileIndex === 0)
-        html += `<td rowspan="${files.length}"><div class="flex flex-wrap items-center gap-1.5">${optionsHtml}</div></td>`;
-      html += `</tr>`;
+      html += `<tr class="${fileIndex === 0 ? rowClass : ""}">
+        ${spanned(`<span class="flex items-center gap-1.5">${escapeHtml(key)}${getItemProblemHtml(key)}</span>`, "font-mono text-[13px] font-medium text-ink-subtle")}
+        <td class="text-ink"><div class="flex min-w-0 items-center gap-3 ${isIndented ? "pl-5" : ""}">
+          ${getListThumbHtml(file)}
+          <span class="min-w-20 break-words">${escapeHtml(getFileName(file.path))}</span>
+          ${getPlayButtonHtml(file, "btn btn-sm btn-ghost btn-icon -ml-2 shrink-0")}
+        </div></td>
+        <td class="@max-2xl:hidden">${getFileTypeHtml(file.type, key)}</td>
+        ${spanned(options.cam, "option-cell")}
+        ${spanned(options.mic, "option-cell")}
+        ${spanned(options.loop, "option-cell")}
+        ${spanned(`<div class="flex flex-col gap-1.5">${options.volume}${options.seconds}</div>`, "")}
+      </tr>`;
     });
   }
 
   configTable.innerHTML = html;
+  fillViewThumbnails(configTable, editorDrawId);
+}
+
+function getItemProblemHtml(key: string) {
+  const problem = itemProblem(currentConfigState?.alerts ?? [], key);
+  if (!problem) return "";
+  const text = escapeHtml(problem.text);
+  return `<span class="item-problem ${problem.level === "error" ? "text-danger" : "text-warning"}" role="img" title="${text}" aria-label="${text}"><i data-lucide="${REPORT_ICON[problem.level]}"></i></span>`;
 }
 
 function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
@@ -199,18 +220,19 @@ function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
     ({ key, files, cameraOnTop }) => {
       const types = files.map((f) => f.type);
       const item = configMap.get(key)!;
-      const optionsHtml = getOptionsHtml(key, types, item);
+      const options = getOptionsHtml(key, types, item);
       const previewFiles = getPreviewFiles(files);
       const hasCameraBackground = item.cam;
 
-      // Like a vMix input tile: a title bar (number and name) coloured by the first file's
-      // type, the thumbnail, then the option buttons underneath.
+      // Like a vMix input tile: a title bar (number and name) with a stripe in the colour of
+      // the first file's type, the thumbnail, then the option buttons underneath.
       return `<section data-camera-on-top="${cameraOnTop}" class="panel flex flex-col overflow-hidden text-left [contain-intrinsic-size:auto_300px] [content-visibility:auto]">
                 <div class="tile-bar ${TYPE_META[files[0]?.type]?.tag ?? ""}">
                     <span class="tile-num" title="Input ${escapeHtml(key)}">${escapeHtml(key)}</span>
                     <div class="min-w-0 flex-1 space-y-1">
                         ${files.map((file) => getPreviewFileHeaderHtml(file, key)).join("")}
                     </div>
+                    ${getItemProblemHtml(key)}
                 </div>
                 <div class="mt-auto grid ${previewFiles.length > 1 ? "grid-cols-2 gap-px" : "grid-cols-1"} bg-line">
                     ${previewFiles
@@ -223,52 +245,44 @@ function renderPreviewConfig(configMap: Map<string, ItemOptions>) {
                       )
                       .join("")}
                 </div>
-                <div class="flex min-h-11 items-center justify-end gap-1.5 border-t border-line px-3 py-2">${optionsHtml}</div>
+                <div class="flex min-h-11 items-center justify-end gap-1.5 border-t border-line px-3 py-2">${options.cam}${options.mic}${options.loop}${options.volume}${options.seconds}</div>
             </section>`;
     },
   );
 
   configPreviewView.innerHTML = sections.join("");
-  const drawId = editorDrawId;
-  fillTileThumbnails(drawId);
+  fillViewThumbnails(configPreviewView, editorDrawId);
+}
+
+// Fills the thumbnails of the view that was just drawn
+function fillViewThumbnails(view: HTMLElement, drawId: number) {
+  fillTileThumbnails(view, drawId);
   const folderPanes = Array.from(
-    configPreviewView.querySelectorAll<HTMLElement>(".thumb-folder"),
+    view.querySelectorAll<HTMLElement>(".thumb-folder"),
   );
   whenOnScreen(folderPanes, drawId, (visible) => {
     for (const pane of visible) void fillFolderTiles(pane, drawId);
   });
 }
 
+// The fields of an item, each empty when its files don't have that option
 function getOptionsHtml(key: string, types: string[], item: ItemOptions) {
-  let optionsHtml = "";
+  const isMedia =
+    types.includes(FILE_TYPES.AUDIO) || types.includes(FILE_TYPES.VIDEO);
+  const isSlideshow =
+    types.includes(FILE_TYPES.FOLDER) || types.includes(FILE_TYPES.POWERPOINT);
 
-  optionsHtml += getBoolOptionHtml("cam", String(item.cam), key);
-  optionsHtml += getBoolOptionHtml("mic", String(item.mic), key);
-
-  if (types.includes(FILE_TYPES.AUDIO) || types.includes(FILE_TYPES.VIDEO)) {
-    optionsHtml += getBoolOptionHtml("loop", String(item.loop), key);
-    optionsHtml += getNumberOptionHtml(
-      "%",
-      numberText(item.volume),
-      key,
-      0,
-      1000,
-    );
-  }
-  if (
-    types.includes(FILE_TYPES.FOLDER) ||
-    types.includes(FILE_TYPES.POWERPOINT)
-  ) {
-    optionsHtml += getNumberOptionHtml(
-      "s",
-      numberText(item.seconds),
-      key,
-      1,
-      1000,
-    );
-  }
-
-  return optionsHtml;
+  return {
+    cam: getBoolOptionHtml("cam", String(item.cam), key),
+    mic: getBoolOptionHtml("mic", String(item.mic), key),
+    loop: isMedia ? getBoolOptionHtml("loop", String(item.loop), key) : "",
+    volume: isMedia
+      ? getNumberOptionHtml("%", numberText(item.volume), key, 0, 1000)
+      : "",
+    seconds: isSlideshow
+      ? getNumberOptionHtml("s", numberText(item.seconds), key, 1, 1000)
+      : "",
+  };
 }
 
 // An emptied number field is kept as NaN until saved, so it renders empty again
@@ -279,27 +293,49 @@ function numberText(value: number) {
 // Adds alerts found after the folder was shown, ahead of the ones it came with
 export function addFolderAlerts(extra: Alert[]) {
   if (!currentConfigState) return;
-  renderFolderAlerts([...extra, ...currentConfigState.alerts]);
+  renderStatusBar([...extra, ...currentConfigState.alerts]);
+  renderDynamicIcons();
 }
 
-function renderFolderAlerts(alerts: Alert[]) {
-  const errorNum = alerts.filter((a) => a.type === ALERT.ERROR).length;
-  const warningNum = alerts.filter((a) => a.type === ALERT.WARNING).length;
+// One line on the state of the playlist: its problems, which open as a list, and its preset
+function renderStatusBar(alerts: Alert[]) {
+  const { level, text, detail } = summarizeReport(alerts);
+  const hasProblems = level !== "ok";
+  reportToggle.disabled = !hasProblems;
+  reportToggle.innerHTML = `
+    ${hasProblems ? '<i data-lucide="chevron-right" class="report-chevron"></i>' : ""}
+    <i data-lucide="${REPORT_ICON[level]}" class="${level === "error" ? "text-danger" : level === "warning" ? "text-warning" : "text-success"}"></i>
+    <span class="shrink-0 font-medium text-ink">${text}</span>
+    <span class="report-detail min-w-0 truncate">${escapeHtml(detail)}</span>`;
+  document.getElementById("config-alerts-list")!.innerHTML = alerts
+    .map(getAlertItemHtml)
+    .join("");
+  showReportOpen(isReportOpen && hasProblems);
 
-  const configReportSummary = document.getElementById("config-report-summary")!;
-  const alertsListElement = document.getElementById("config-alerts-list")!;
-  const configAlertsElement = document.getElementById("config-alerts")!;
-
-  if (errorNum === 0 && warningNum === 0) {
-    configAlertsElement.classList.add("hidden");
-    configReportSummary.innerHTML = "";
-    alertsListElement.innerHTML = ""; // Clear any previous alerts
-  } else {
-    configAlertsElement.classList.remove("hidden");
-    configReportSummary.innerHTML = getReportSummaryHtml(errorNum, warningNum);
-    alertsListElement.innerHTML = alerts.map(getAlertItemHtml).join("");
-  }
+  const { hasConfig, presetStatus, presetFile } = currentConfigState!;
+  const status = PRESET_STATUS[presetStatus];
+  document.getElementById("preset-status")!.innerHTML =
+    !hasConfig && !presetFile
+      ? '<span class="status status-neutral">New folder, not saved yet</span>'
+      : `<span class="status status-${status.tone}"><i data-lucide="${status.icon}"></i><span>Preset ${status.label.toLowerCase()}</span></span>`;
+  presetOpenBtn.classList.toggle("hidden", !presetFile);
 }
+
+function showReportOpen(open: boolean) {
+  reportToggle.setAttribute("aria-expanded", String(open));
+  document
+    .getElementById("config-alerts-list")!
+    .classList.toggle("hidden", !open);
+}
+
+reportToggle.addEventListener("click", () => {
+  isReportOpen = !isReportOpen;
+  showReportOpen(isReportOpen);
+});
+presetOpenBtn.addEventListener("click", () => {
+  const presetFile = currentConfigState?.presetFile;
+  if (presetFile) void openPreset(presetFile);
+});
 
 function getFileName(path: string) {
   const parts = path.replace(/\\/g, "/").split("/").filter(Boolean);
@@ -319,7 +355,9 @@ function renderConfigTitle(
   titleElement.title = folder;
   base.classList.toggle("hidden", isContainer);
   base.title = baseFile ?? "Base preset not found";
-  base.textContent = `Base: ${baseFile ?? "Not found"}`;
+  base.textContent = baseFile
+    ? `Base: ${shortFileLabel(baseFile)}`
+    : "Base preset not found";
 }
 
 function getFileUrl(path: string) {
@@ -343,7 +381,7 @@ function getPlayButtonHtml(file: ConfigFile, className: string) {
   if (file.type === FILE_TYPES.POWERPOINT)
     return `<button type="button" class="${className}" data-play-path="${path}" title="Open in PowerPoint" aria-label="Open ${name}"><i data-lucide="presentation"></i></button>`;
   if (file.type === FILE_TYPES.FOLDER)
-    return `<button type="button" class="${className}" data-open-folder-path="${path}" title="Show in File Explorer" aria-label="Show ${name} in File Explorer"><i data-lucide="folder-open"></i></button>`;
+    return `<button type="button" class="${className}" data-open-folder-path="${path}" title="Show in File Explorer" aria-label="Show ${name} in File Explorer"><i data-lucide="folder-output"></i></button>`;
   return "";
 }
 
@@ -408,6 +446,23 @@ function getPreviewPaneHtml(
   return getIconTileHtml(file.type, name);
 }
 
+// The small thumbnail in front of a file in the list
+function getListThumbHtml(file: ConfigFile) {
+  const fallback = `data-small data-file-type="${escapeHtml(file.type)}" data-file-name=""`;
+  const placeholder = '<div class="thumb-placeholder"></div>';
+  if (file.type === FILE_TYPES.AUDIO) return getSmallIconTileHtml(file.type);
+  if (file.type === FILE_TYPES.FOLDER)
+    return `<div ${fallback} data-folder-path="${escapeHtml(file.path)}" class="thumb-folder list-thumb"><div class="thumb relative h-full">${placeholder}</div></div>`;
+  return `<div ${fallback} data-thumb-path="${escapeHtml(file.path)}" class="thumb list-thumb">
+      <img alt="" class="thumb-fade h-full w-full object-contain" />
+      ${placeholder}
+    </div>`;
+}
+
+function getSmallIconTileHtml(type: string) {
+  return `<div class="list-thumb list-thumb-icon"><i data-lucide="${getPreviewIcon(type)}"></i></div>`;
+}
+
 function getIconTileHtml(type: string, escapedName: string) {
   return `<div class="aspect-video flex flex-col items-center justify-center gap-2 bg-surface-2 p-3 text-ink-faint">
         <i data-lucide="${getPreviewIcon(type)}" class="h-10 w-10 stroke-[1.5]"></i>
@@ -419,10 +474,11 @@ function getIconTileHtml(type: string, escapedName: string) {
 function showIconInstead(pane: HTMLElement) {
   // Already swapped, or the editor was redrawn
   if (!pane.isConnected) return;
-  pane.outerHTML = getIconTileHtml(
-    pane.dataset.fileType ?? "",
-    pane.dataset.fileName ?? "",
-  );
+  const { fileType = "", fileName = "" } = pane.dataset;
+  pane.outerHTML =
+    pane.dataset.small === undefined
+      ? getIconTileHtml(fileType, fileName)
+      : getSmallIconTileHtml(fileType);
   renderIconsSoon();
 }
 
@@ -446,9 +502,9 @@ function getThumbnailUrl(thumbnail: Thumbnail) {
 // Fills the images, PowerPoints and videos of the drawn items from the thumbnail cache, in
 // one lookup. A video whose Windows frame is black is opened here to pick a frame, which
 // is then cached.
-function fillTileThumbnails(drawId: number) {
+function fillTileThumbnails(view: HTMLElement, drawId: number) {
   const panes = Array.from(
-    configPreviewView.querySelectorAll<HTMLElement>("[data-thumb-path]"),
+    view.querySelectorAll<HTMLElement>("[data-thumb-path]"),
   );
   const slotOf = new Map(
     panes.map((pane): [HTMLElement, ThumbnailSlot] => [
@@ -686,7 +742,7 @@ function getNumberOptionHtml(
 ) {
   if (key === "") return "";
 
-  return `<label class="input-affix ml-1 w-18" title="${name === "%" ? "Volume" : "Seconds per slide"}">
+  return `<label class="input-affix w-18" title="${name === "%" ? "Volume" : "Seconds per slide"}">
         <input data-key="${key}" data-name="${name}" type="number" min="${min}" max="${max}"
          class="config-option text-right tabular-nums" value="${value}" />
         <span class="input-affix-unit">${name}</span>
@@ -696,7 +752,7 @@ function getNumberOptionHtml(
 function getFileTypeHtml(type: string, key: string) {
   const meta = TYPE_META[type];
 
-  return `<span class="${key ? "config-type" : ""} tag tag-labeled-icon ${meta?.tag ?? ""}" data-key="${key}" data-type="${type}"><i data-lucide="${getPreviewIcon(type)}"></i>${meta?.label ?? type}</span>`;
+  return `<span class="${key ? "config-type" : ""} tag ${meta?.tag ?? ""}" data-key="${key}" data-type="${type}"><i data-lucide="${getPreviewIcon(type)}"></i>${meta?.label ?? type}</span>`;
 }
 
 function finishRendering() {
@@ -712,17 +768,19 @@ export function hasUnsavedChanges() {
   return isEdited(getEditedConfig(), shownConfig);
 }
 
+// Save stands out only when there is something to lose
 function updateSaveButton() {
-  if (!currentConfigState) {
-    saveConfigBtn.disabled = true;
-    return;
-  }
-  saveConfigBtn.disabled =
-    isRendering ||
-    !canSave(
-      currentConfigState,
-      shownConfig === undefined || isEdited(getEditedConfig(), shownConfig),
-    );
+  const isShown = currentConfigState !== null && !isRendering;
+  const edited = isShown && hasUnsavedChanges();
+  saveConfigBtn.disabled = !isShown || !canSave(currentConfigState!, edited);
+  saveConfigBtn.classList.toggle(
+    "hidden",
+    currentConfigState?.isContainer === true,
+  );
+  saveConfigBtn.classList.toggle("btn-attention", edited);
+  const unsaved = document.getElementById("config-unsaved")!;
+  unsaved.classList.toggle("hidden", !edited);
+  unsaved.classList.toggle("inline-flex", edited);
 }
 
 document

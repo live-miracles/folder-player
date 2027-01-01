@@ -10,10 +10,10 @@
 
 Not obvious from the file names:
 
-- **Folder reads never run in the main process**, so a slow network share can't freeze the window: `read-folder-view.ts` and `folder-jobs.ts` (Save, Create preset) run them in worker threads. The save worker asks the main process to move an old preset to the Recycle Bin.
+- **Folder reads never run in the main process**, so a slow network share can't freeze the window: `folder-reads.ts` (the playlist editor, the event overview) and `folder-jobs.ts` (Save, Create preset) run them in worker threads. The save worker asks the main process to move an old preset to the Recycle Bin.
 - **Thumbnails are made in helper processes**, because Windows makes one on the calling thread: `thumbnail-helper-process.ts` starts the app again with `--thumbnail-helper`, and `launch.ts`, the entry point, runs `thumbnail-helper.ts` for it instead of `main.ts`.
 - `preload/preload.ts` exposes `window.api`; keep it in step with `FolderPlayerApi` in `ui/types.ts`.
-- The page's DOM-free rules sit beside it: `ui/edited-config.ts` (the playlist editor), `opening.ts`, `paths.ts`, `recent-folders.ts`, `settings.ts` (everything kept in localStorage).
+- The page's DOM-free rules sit beside it: `ui/edited-config.ts` (the playlist editor), `event-overview.ts`, `opening.ts`, `paths.ts`, `recent-folders.ts`, `report.ts`, `settings.ts` (everything kept in localStorage).
 
 ## Before committing
 

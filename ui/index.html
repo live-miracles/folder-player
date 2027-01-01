@@ -86,7 +86,7 @@
     </div>
 
     <dialog id="create-preset-alerts" class="modal">
-      <div class="flex max-h-[calc(100vh-64px)] flex-col">
+      <div class="flex max-h-[calc(100vh-66px)] flex-col">
         <div
           class="flex items-center justify-between gap-4 border-b border-line px-5 py-4"
         >
@@ -100,10 +100,20 @@
           id="home-alerts-list"
           class="min-h-0 flex-1 space-y-3 overflow-y-auto p-5"
         ></div>
-        <div class="flex justify-end border-t border-line px-5 py-3">
+        <div class="flex justify-end gap-2 border-t border-line px-5 py-3">
           <form method="dialog">
-            <button class="btn btn-sm">Close</button>
+            <button id="created-close-btn" class="btn btn-sm btn-ghost">
+              Close
+            </button>
           </form>
+          <button id="created-show-btn" class="btn btn-sm">
+            <i data-lucide="folder-output"></i>
+            Show in File Explorer
+          </button>
+          <button id="created-open-btn" class="btn btn-sm btn-primary">
+            <i data-lucide="external-link"></i>
+            Open in vMix
+          </button>
         </div>
       </div>
     </dialog>
@@ -351,7 +361,7 @@
       ></div>
 
       <!-- PLAYLIST EDITOR -->
-      <main id="config-page" class="flex min-w-0 flex-1 flex-col">
+      <main id="config-page" class="@container flex min-w-0 flex-1 flex-col">
         <header class="app-header shrink-0">
           <button
             id="sidebar-toggle-btn"
@@ -366,35 +376,19 @@
               id="config-title"
               class="block min-w-0 truncate text-[15px] font-semibold tracking-tight"
             ></span>
-            <span
-              id="config-base"
-              class="block truncate text-xs text-ink-subtle"
-            ></span>
+            <div
+              class="flex min-w-0 items-center gap-2 text-xs text-ink-subtle"
+            >
+              <span
+                id="config-unsaved"
+                class="hidden shrink-0 items-center gap-1.5 font-medium text-warning"
+                ><span class="tree-dot"></span>Unsaved changes</span
+              >
+              <span id="config-base" class="min-w-0 truncate"></span>
+            </div>
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
-            <div
-              id="config-view-toggle"
-              class="seg seg-icon hidden"
-              aria-label="Config view"
-            >
-              <button
-                id="config-list-view-btn"
-                type="button"
-                title="List view"
-                aria-label="List view"
-              >
-                <i data-lucide="list"></i>
-              </button>
-              <button
-                id="config-preview-view-btn"
-                type="button"
-                title="Preview view"
-                aria-label="Preview view"
-              >
-                <i data-lucide="layout-grid"></i>
-              </button>
-            </div>
             <button
               id="open-folder-btn"
               class="btn btn-sm btn-icon"
@@ -402,7 +396,7 @@
               aria-label="Show this folder in File Explorer"
               disabled
             >
-              <i data-lucide="folder-open"></i>
+              <i data-lucide="folder-output"></i>
             </button>
             <button
               id="refresh-config-btn"
@@ -414,31 +408,37 @@
               <i data-lucide="refresh-cw"></i>
             </button>
             <button
-              id="generate-preset-btn"
+              id="save-config-btn"
               class="btn btn-sm"
+              title="Save (Ctrl+S)"
+              aria-label="Save"
+              disabled
+            >
+              <i data-lucide="save"></i>
+              <span class="@max-2xl:hidden">Save</span>
+            </button>
+            <button
+              id="generate-preset-btn"
+              class="btn btn-sm btn-primary"
               title="Create the vMix preset for this folder"
               disabled
             >
               <i data-lucide="file-plus-2"></i>
-              Create vMix Preset
-            </button>
-            <button
-              id="save-config-btn"
-              class="btn btn-sm btn-primary"
-              title="Save"
-              disabled
-            >
-              <i data-lucide="save"></i>
-              Save
+              <span id="generate-one-label"
+                >Create <span class="@max-2xl:hidden">vMix</span> Preset</span
+              >
+              <span id="generate-all-label" class="hidden"
+                >Create All Presets</span
+              >
             </button>
           </div>
         </header>
 
         <div
           id="editor-scroll"
-          class="relative flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-6 py-5"
+          class="relative flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-6 py-5 @max-2xl:px-3 @max-2xl:py-3"
         >
-          <!-- Nothing to edit: no folder, loading, can't open, or a container -->
+          <!-- Nothing to edit: no folder, loading, can't open, or no playlists found -->
           <div id="editor-message" class="editor-message hidden">
             <i
               id="editor-message-icon"
@@ -459,12 +459,12 @@
           <!-- Shown instead of the editor while a folder is read, shaped like the open view -->
           <div id="editor-skeleton" class="w-full" aria-hidden="true">
             <div class="skeleton-list mx-auto w-full max-w-300 flex-col gap-2">
-              <div class="h-10 animate-pulse rounded-sm bg-surface-3"></div>
-              <div class="h-10 animate-pulse rounded-sm bg-surface-3"></div>
-              <div class="h-10 animate-pulse rounded-sm bg-surface-3"></div>
-              <div class="h-10 animate-pulse rounded-sm bg-surface-3"></div>
-              <div class="h-10 animate-pulse rounded-sm bg-surface-3"></div>
-              <div class="h-10 animate-pulse rounded-sm bg-surface-3"></div>
+              <div class="h-13 animate-pulse rounded-sm bg-surface-3"></div>
+              <div class="h-13 animate-pulse rounded-sm bg-surface-3"></div>
+              <div class="h-13 animate-pulse rounded-sm bg-surface-3"></div>
+              <div class="h-13 animate-pulse rounded-sm bg-surface-3"></div>
+              <div class="h-13 animate-pulse rounded-sm bg-surface-3"></div>
+              <div class="h-13 animate-pulse rounded-sm bg-surface-3"></div>
             </div>
             <div class="skeleton-preview">
               <div class="panel overflow-hidden">
@@ -500,31 +500,100 @@
             </div>
           </div>
 
+          <!-- One line on the state of the playlist; the report opens below it -->
           <div
             id="config-alerts"
-            class="panel mx-auto hidden w-full max-w-300 shrink-0 p-4"
+            class="panel mx-auto hidden w-full max-w-300 shrink-0"
           >
-            <div class="mb-3 flex items-center justify-between">
-              <h2 class="eyebrow">Report</h2>
-              <div id="config-report-summary"></div>
+            <div class="flex min-h-11 items-center gap-3 py-1 pr-1.5 pl-2">
+              <button
+                id="report-toggle"
+                class="report-toggle"
+                aria-controls="config-alerts-list"
+                aria-expanded="false"
+              ></button>
+              <span id="preset-status" class="inline-flex shrink-0"></span>
+              <button
+                id="preset-open-btn"
+                class="btn btn-sm btn-ghost hidden shrink-0"
+                title="Open the preset in vMix"
+                aria-label="Open the preset in vMix"
+              >
+                <i data-lucide="external-link"></i>
+                <span class="@max-3xl:hidden">Open in vMix</span>
+              </button>
+              <div
+                id="config-view-toggle"
+                class="seg seg-icon shrink-0"
+                aria-label="Config view"
+              >
+                <button
+                  id="config-list-view-btn"
+                  type="button"
+                  title="List view"
+                  aria-label="List view"
+                >
+                  <i data-lucide="list"></i>
+                </button>
+                <button
+                  id="config-preview-view-btn"
+                  type="button"
+                  title="Preview view"
+                  aria-label="Preview view"
+                >
+                  <i data-lucide="layout-grid"></i>
+                </button>
+              </div>
             </div>
             <ul
               id="config-alerts-list"
-              class="max-h-50 space-y-2.5 overflow-y-auto pr-1"
+              class="hidden max-h-60 space-y-2.5 overflow-y-auto border-t border-line px-4 py-3"
             ></ul>
           </div>
+
+          <!-- Every playlist below a folder that groups playlists -->
+          <section
+            id="event-overview"
+            class="mx-auto hidden w-full max-w-300 shrink-0"
+          >
+            <p
+              id="event-overview-summary"
+              class="mb-3 text-[13px] whitespace-pre-wrap text-ink-subtle"
+            ></p>
+            <div class="panel overflow-x-auto">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Playlist</th>
+                    <th class="w-16 text-right">Items</th>
+                    <th class="w-44 @max-2xl:w-28">Report</th>
+                    <th class="w-32">Preset</th>
+                    <th class="w-14">
+                      <span class="sr-only">Open in vMix</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="event-overview-table"></tbody>
+              </table>
+            </div>
+          </section>
 
           <div
             id="config-list-view"
             class="panel mx-auto hidden w-full max-w-300 shrink-0 overflow-x-auto"
           >
-            <table class="data-table min-w-120">
+            <table class="data-table min-w-110">
               <thead>
                 <tr>
-                  <th class="w-16">#</th>
-                  <th class="min-w-48">File</th>
-                  <th class="w-32">Type</th>
-                  <th class="w-64">Options</th>
+                  <th class="w-16 @max-2xl:w-12">#</th>
+                  <th>File</th>
+                  <th class="w-28 @max-2xl:hidden">Type</th>
+                  <th class="option-cell">Camera</th>
+                  <th class="option-cell">Mic</th>
+                  <th class="option-cell">Loop</th>
+                  <th class="w-24 @max-2xl:w-22 @max-2xl:whitespace-normal">
+                    Volume / time
+                  </th>
                 </tr>
               </thead>
               <tbody id="config-table"></tbody>

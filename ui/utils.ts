@@ -1,3 +1,4 @@
+import { plural } from "./report.js";
 import type { Alert } from "./types.js";
 
 let alertCount = 0;
@@ -5,17 +6,21 @@ export function showErrorAlert(error: any) {
   const alertElem = document.getElementById("error-alert");
   if (!alertElem) return;
   alertElem.classList.remove("hidden");
-  // Errors thrown in the main process arrive wrapped by Electron's IPC
-  document.getElementById("error-msg")!.innerText = String(error).replace(
-    /^Error: Error invoking remote method '[^']+': (Error: )?/,
-    "",
-  );
+  document.getElementById("error-msg")!.innerText = errorText(error);
   console.error(error);
   const alertId = ++alertCount;
   setTimeout(() => {
     if (alertId !== alertCount) return;
     alertElem.classList.add("hidden");
   }, 3000);
+}
+
+// Errors thrown in the main process arrive wrapped by Electron's IPC
+export function errorText(error: unknown) {
+  return String(error instanceof Error ? error.message : error).replace(
+    /^Error invoking remote method '[^']+': (Error: )?/,
+    "",
+  );
 }
 
 let successAlertCount = 0;
@@ -66,9 +71,12 @@ export function getAlertItemHtml(alert: Alert) {
     </li>`;
 }
 
+// The counts as chips; a count of zero is left out
 export function getReportSummaryHtml(errors: number, warnings: number) {
-  return `<div class="flex items-center gap-2">
-        <span class="chip chip-danger">${errors} ${errors === 1 ? "error" : "errors"}</span>
-        <span class="chip chip-warning">${warnings} ${warnings === 1 ? "warning" : "warnings"}</span>
+  if (errors + warnings === 0)
+    return '<span class="status status-ok"><i data-lucide="circle-check"></i>No issues</span>';
+  return `<div class="flex flex-wrap items-center gap-2">
+        ${errors > 0 ? `<span class="chip chip-danger">${plural(errors, "error")}</span>` : ""}
+        ${warnings > 0 ? `<span class="chip chip-warning">${plural(warnings, "warning")}</span>` : ""}
     </div>`;
 }
